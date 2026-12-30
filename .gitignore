@@ -1,0 +1,19 @@
+# Real contacts never belong in this repo. Keep them in one of these folders,
+# or outside the project entirely.
+/vault/
+/private/
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Editors and macOS
+.DS_Store
+.obsidian/
+.vscode/
+.idea/

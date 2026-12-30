@@ -1,0 +1,20 @@
+You:
+  profession: Audio Engineer
+  also: [Guitarist]
+  city: Everett
+  topics: [vinyl, synthesizers, board games]
+Brenda:
+  profession: Music Supervisor
+  also: [Video Editor]
+  city: Seattle
+  topics: [film scores, chess, photography]
+Marcus:
+  profession: Operations Manager
+  also: [Teacher]
+  city: Portland
+  topics: [cycling, cooking, board games]
+Theo:
+  profession: Event Planner
+  also: [Drummer]
+  city: Seattle
+  topics: [vinyl, woodworking, hiking]

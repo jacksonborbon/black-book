@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Black Book network</title>
+<meta name="description" content="A map of 300 fictional people and how they know each other. Pick anyone to see who could introduce you and what to say, sort a list of leads, search by skill, or check which companies you'd lose touch with if one person left.">
+<style>
+:root {
+  color-scheme: dark;
+  --ground: #101010;
+  --panel: #17171a;
+  --raised: #222227;
+  --line: #34343b;
+  --text: #f4f4f7;
+  --muted: #b1b1bc;
+  --accent: #a476ff;
+  --accent-text: #c3a5ff;
+  --high: #ff8a7a;
+  --medium: #f5c451;
+  --low: #86d6a2;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  background: var(--ground);
+  color: var(--text);
+  font: 16px/1.5 "Montserrat Variable", Montserrat, system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+
+.map { position: relative; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas.dragging { cursor: grabbing; }
+canvas.over { cursor: pointer; }
+.map header { position: absolute; top: 18px; left: 20px; pointer-events: none; }
+.map h1 { font-size: 22px; line-height: 1.2; font-weight: 700; }
+.map header p { color: var(--muted); font-size: 14px; max-width: 250px; }
+.map #caption { margin-top: 8px; }
+.arrange { position: absolute; top: 16px; right: 16px; font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+select { height: 44px; padding: 0 12px; font-size: 16px; color: var(--text); background: var(--raised); border: 1px solid var(--line); border-radius: 10px; }
+.zoom { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 6px; }
+.zoom button { min-width: 44px; height: 44px; padding: 0 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; }
+.legend { position: absolute; left: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); background: #101010cc; border-radius: 8px; pointer-events: none; }
+.legend span { display: flex; align-items: center; gap: 8px; }
+.legend i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.legend .filled { background: var(--accent); }
+.legend .ring { border: 3px solid var(--accent); }
+.legend .light { background: #dcdce4; }
+.legend .faint { background: #62626d; }
+.card { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); width: min(340px, calc(100% - 32px)); padding: 14px 16px; background: var(--raised); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px #0009; }
+.card h3 { font-size: 17px; }
+.card p { font-size: 14px; color: var(--muted); }
+.card .row { display: flex; gap: 8px; margin-top: 10px; }
+
+.panel { display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; }
+.tabs { display: grid; grid-auto-flow: column; justify-content: space-between; gap: 2px; padding: 10px 10px 0; border-bottom: 1px solid var(--line); flex: none; }
+.tabs button { height: 46px; padding: 0 8px; font-size: 15px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--text); border-color: var(--accent); font-weight: 600; }
+#view { flex: 1; overflow-y: auto; padding: 18px 20px 32px; overscroll-behavior: contain; }
+#view:focus { outline: none; }
+#view > * + * { margin-top: 18px; }
+h2 { font-size: 22px; line-height: 1.2; }
+h3 { font-size: 15px; line-height: 1.35; }
+.muted { color: var(--muted); font-size: 14px; }
+
+.pair { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
+.pick { position: relative; display: block; }
+.pick label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+.pick input { width: 100%; height: 46px; padding: 0 12px; text-overflow: ellipsis; font-size: 16px; background: var(--ground); border: 1px solid var(--line); border-radius: 10px; }
+.pick ul { position: absolute; z-index: 5; left: 0; width: max(100%, 290px); top: 100%; margin-top: 4px; max-height: 290px; overflow-y: auto; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px #000a; }
+/* The second box sits on the right, so its list opens toward the left. */
+.pick:last-child ul { left: auto; right: 0; }
+.pick li { padding: 8px 14px; cursor: pointer; }
+.pick li small { display: block; color: var(--muted); font-size: 13px; }
+.pick li[aria-selected="true"] { background: #3a2d5c; }
+
+.lead { color: var(--muted); font-size: 15px; margin-top: 6px !important; }
+.story { color: var(--text); font-size: 15px; margin-top: 6px !important; }
+.askers .choice { gap: 4px; }
+.askers .chip { padding: 6px 8px; }
+.askers .chip b { font-weight: 600; color: var(--accent-text); white-space: nowrap; }
+.askers h3, .talk h3 { margin-bottom: 8px; }
+.talk h4 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.talk ul { margin: 4px 0 12px; padding-left: 18px; list-style: disc; font-size: 14px; color: var(--muted); }
+.talk ul:last-child { margin-bottom: 0; }
+.talk li + li { margin-top: 3px; }
+.emails label { display: block; font-size: 14px; color: var(--muted); margin: 4px 0; }
+.emails input, .emails textarea { width: 100%; font: inherit; font-size: 15px; color: var(--text); background: var(--ground); border: 1px solid var(--line); border-radius: 10px; }
+.emails input { height: 46px; padding: 0 12px; }
+.emails textarea { display: block; padding: 12px; line-height: 1.5; resize: vertical; }
+.emails section { margin-top: 18px; }
+.emails section p { color: var(--muted); margin: 2px 0 8px; }
+.emails .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.emails a.plain { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+.verdict { padding: 14px 16px; background: var(--ground); border-radius: 12px; }
+.verdict h3 { font-size: 19px; }
+.verdict > div + .stars { display: inline-block; margin-top: 6px; }
+.verdict strong { font-size: 18px; }
+.verdict p { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.verdict > .stars { font-size: 24px; margin-right: 10px; }
+.stars { color: var(--accent-text); letter-spacing: 1px; white-space: nowrap; }
+.stars span { color: #55555f; }
+details { font-size: 14px; }
+summary { cursor: pointer; color: var(--accent-text); min-height: 32px; display: flex; align-items: center; }
+details table { width: 100%; border-collapse: collapse; margin: 4px 0 10px; }
+details td { padding: 6px 0; border-top: 1px solid var(--line); }
+details td:last-child { text-align: right; font-variant-numeric: tabular-nums; padding-left: 12px; }
+details tr:last-child td { font-weight: 700; border-top: 2px solid var(--accent); }
+
+.choice { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { min-height: 40px; padding: 6px 14px; font-size: 14px; background: var(--ground); border: 1px solid var(--line); border-radius: 20px; }
+.chip small { color: var(--muted); font-size: 13px; }
+.chip[aria-pressed="true"] { background: #3a2d5c; border-color: var(--accent); }
+.chip[aria-pressed="true"] small { color: var(--text); }
+.solid { min-height: 44px; padding: 0 16px; background: var(--accent); color: #130a26; font-weight: 600; border: 0; border-radius: 10px; }
+.plain { min-height: 44px; padding: 0 14px; background: none; border: 1px solid var(--line); border-radius: 10px; }
+
+.steps li { position: relative; padding: 0 0 16px 28px; }
+.steps li::before { content: ""; position: absolute; left: 4px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+.steps li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 20px; bottom: -4px; width: 2px; background: #5b4391; }
+.steps p { font-size: 14px; color: var(--muted); }
+.bond { color: var(--text); font-weight: 600; }
+
+.tries { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -20px; padding-inline: 20px; }
+.tries .chip { flex: none; }
+
+.rows { display: grid; gap: 6px; }
+.rows button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 10px 14px; text-align: left; background: var(--ground); border: 1px solid transparent; border-radius: 10px; }
+.rows button:hover { border-color: var(--line); }
+.rows button[aria-pressed="true"] { border-color: var(--accent); }
+.rows button > span:not(.stars) { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
+.rows strong { font-weight: 600; }
+.rows .go { display: block; min-height: 40px; padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--accent-text); background: none; }
+.rows em { font-style: normal; color: var(--accent-text); }
+.risk { font-size: 13px; font-weight: 600; font-style: normal; }
+.risk.High { color: var(--high); }
+.risk.Medium { color: var(--medium); }
+.risk.Low { color: var(--low); }
+
+@media (max-width: 860px) {
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 43% minmax(0, 1fr); }
+  .panel { border-left: 0; border-top: 1px solid var(--line); }
+  .map header { top: 10px; left: 14px; }
+  .map h1 { font-size: 18px; }
+  .map header p { font-size: 13px; }
+  .map #caption { display: none; }
+  .tries { margin-inline: -16px; padding-inline: 16px; }
+  h2 { font-size: 20px; }
+  .arrange { top: 8px; right: 10px; font-size: 0; gap: 0; }
+  .zoom { right: 10px; bottom: 10px; }
+  .legend { left: 12px; right: 170px; bottom: 10px; min-height: 44px; flex-flow: row wrap; align-content: center; gap: 2px 14px; }
+  .card { bottom: 60px; }
+  #view { padding: 12px 16px 28px; }
+  #view > * + * { margin-top: 14px; }
+  .lead { font-size: 14px; margin-top: 2px !important; }
+}
+/* Fingers can pinch, so the zoom buttons only take up room. */
+@media (pointer: coarse) {
+  .emails input, .emails textarea { font-size: 16px; }
+  #zoom-in, #zoom-out { display: none; }
+}
+@media (pointer: coarse) and (max-width: 860px) {
+  .legend { right: 76px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+</style>
+</head>
+<body>
+<section class="map" aria-label="Network map">
+  <canvas id="canvas" role="img" aria-label="Map of the network"></canvas>
+  <header>
+    <h1>Black Book</h1>
+    <p>300 fictional people</p>
+    <p id="caption"></p>
+  </header>
+  <label class="arrange">Group by
+    <select id="arrange">
+      <option value="steps">Distance</option>
+      <option value="industry">Industry</option>
+      <option value="profession">Profession</option>
+      <option value="city">City</option>
+      <option value="company">Company</option>
+      <option value="knownBy">Who knows them</option>
+    </select>
+  </label>
+  <div class="zoom">
+    <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+    <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
+    <button type="button" id="zoom-fit">Fit</button>
+  </div>
+  <div id="legend" class="legend"></div>
+  <div id="card" class="card" hidden></div>
+</section>
+<section class="panel">
+  <div class="tabs" role="tablist" aria-label="Views">
+    <button type="button" role="tab" id="tab-routes" aria-controls="view">Intros</button>
+    <button type="button" role="tab" id="tab-leads" aria-controls="view">Leads</button>
+    <button type="button" role="tab" id="tab-crafts" aria-controls="view">Skills</button>
+    <button type="button" role="tab" id="tab-accounts" aria-controls="view">Companies</button>
+    <button type="button" role="tab" id="tab-team" aria-controls="view">Team</button>
+  </div>
+  <div id="view" role="tabpanel" tabindex="-1"></div>
+</section>
+<script type="application/json" id="data">{"today":"2026-12-01","team":["You","Brenda","Marcus","Theo"],"profiles":[{"name":"You","profession":"Audio Engineer","also":["Guitarist"],"city":"Everett","topics":["vinyl","synthesizers","board games"]},{"name":"Brenda","profession":"Music Supervisor","also":["Video Editor"],"city":"Seattle","topics":["film scores","chess","photography"]},{"name":"Marcus","profession":"Operations Manager","also":["Teacher"],"city":"Portland","topics":["cycling","cooking","board games"]},{"name":"Theo","profession":"Event Planner","also":["Drummer"],"city":"Seattle","topics":["vinyl","woodworking","hiking"]}],"odds":[0.125,0.35714285714285715,0.5568181818181818,0.7596153846153846,0.8846153846153846],"favorCost":0.8,"worthAsking":0.1,"chances":[[0.65,5,"very likely"],[0.45,4,"good chance"],[0.25,3,"worth a try"],[0.1,2,"long shot"],[0.0,1,"unlikely"]],"closeness":["barely know each other","acquaintances","friendly","close","very close"],"people":[{"name":"Aaron Evans","role":"Director","company":"Halfmoon Casting","industry":"Film and TV","city":"Seattle","profession":"Director","also":["Pianist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Aaron Foster","role":"Customer Success Manager","company":"Ferryline Software","industry":"Software","city":"Everett","profession":"Account Manager","also":["Guitarist"],"projects":[],"topics":["hiking"],"metAt":"","knownBy":[0,0,4,2],"lastContact":"2025-10-12","doNotAsk":false},{"name":"Aaron Hamilton","role":"Account Director","company":"Oddfellow and Wren","industry":"Advertising","city":"Spokane","profession":"Account Manager","also":["Guitarist"],"projects":[],"topics":["board games","gardening"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Aaron Hill","role":"Project Manager","company":"Tall Mortar Builders","industry":"Construction","city":"Everett","profession":"Project Manager","also":[],"projects":["Northbound"],"topics":[],"metAt":"","knownBy":[0,0,0,2],"lastContact":"2025-07-26","doNotAsk":false},{"name":"Aaron Martin","role":"Software Engineer","company":"Quietloop","industry":"Software","city":"Portland","profession":"Software Engineer","also":["Producer","Songwriter"],"projects":[],"topics":["typography","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Aaron Ramirez","role":"Events Coordinator","company":"Marrow and Pine","industry":"Hospitality","city":"Seattle","profession":"Event Planner","also":[],"projects":[],"topics":["cooking","cycling"],"metAt":"","knownBy":[0,0,0,3],"lastContact":"2026-03-28","doNotAsk":false},{"name":"Abby Baker","role":"Customer Success Manager","company":"Plainsong Data","industry":"Software","city":"Portland","profession":"Account Manager","also":[],"projects":["Lowercase Letters"],"topics":[],"metAt":"","knownBy":[0,0,3,0],"lastContact":"2025-06-17","doNotAsk":false},{"name":"Abby Foster","role":"Community Manager","company":"Pocket Glacier Games","industry":"Games","city":"Portland","profession":"Marketer","also":["Songwriter"],"projects":[],"topics":["photography","woodworking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Abby Gray","role":"Director","company":"Longwick Post","industry":"Film and TV","city":"Seattle","profession":"Director","also":["Vocalist"],"projects":["Ferry Tapes"],"topics":["board games"],"metAt":"","knownBy":[0,1,0,0],"lastContact":"2026-06-03","doNotAsk":false},{"name":"Abby Hamilton","role":"Venue Manager","company":"Second Encore Productions","industry":"Live Events","city":"Seattle","profession":"Venue Manager","also":["Vocalist","Producer"],"projects":[],"topics":["board games","typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Abby Nguyen","role":"Product Manager","company":"Harbor Kettle Labs","industry":"Software","city":"Seattle","profession":"Project Manager","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Abby White","role":"Music Teacher","company":"Open Door Arts","industry":"Education","city":"Seattle","profession":"Teacher","also":[],"projects":[],"topics":["board games","film scores"],"metAt":"","knownBy":[0,0,5,0],"lastContact":"2026-08-09","doNotAsk":false},{"name":"Adam Bennett","role":"Events Coordinator","company":"The Crooked Spoon","industry":"Hospitality","city":"Seattle","profession":"Event Planner","also":[],"projects":[],"topics":["photography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Adam Hunter","role":"Talent Buyer","company":"Gravel Road Presents","industry":"Live Events","city":"Portland","profession":"Booking Agent","also":["Teacher"],"projects":[],"topics":["gardening","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Adam Jones","role":"Staff Composer","company":"Moth Engine","industry":"Games","city":"Seattle","profession":"Songwriter","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Adam Russell","role":"Session Guitarist","company":"Slow Lantern Studios","industry":"Music","city":"Seattle","profession":"Guitarist","also":["Writer"],"projects":[],"topics":[],"metAt":"Small Shop Summit","knownBy":[2,0,3,0],"lastContact":"2026-11-08","doNotAsk":false},{"name":"Adam Sanders","role":"Staff Composer","company":"Pocket Glacier Games","industry":"Games","city":"Los Angeles","profession":"Songwriter","also":[],"projects":["Signal Fires"],"topics":["vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Alex Nguyen","role":"Producer","company":"Copperfinch Records","industry":"Music","city":"Austin","profession":"Producer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Alex York","role":"Merchandiser","company":"Moonjar Goods","industry":"Retail","city":"Los Angeles","profession":"Marketer","also":[],"projects":["The Quiet Car"],"topics":["hiking","synthesizers"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Alice Fisher","role":"Customer Success Manager","company":"Ferryline Software","industry":"Software","city":"Everett","profession":"Account Manager","also":["Photographer"],"projects":[],"topics":["cycling","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Alice Morgan","role":"Staff Composer","company":"Moth Engine","industry":"Games","city":"Tacoma","profession":"Songwriter","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,5,0,0],"lastContact":"2026-10-01","doNotAsk":false},{"name":"Amy Campbell","role":"Electrician","company":"Ironwren Electric","industry":"Construction","city":"Vancouver","profession":"Electrician","also":["Drummer"],"projects":[],"topics":["hiking"],"metAt":"Low Tide Music Conference","knownBy":[5,0,4,0],"lastContact":"2026-09-22","doNotAsk":false},{"name":"Amy Green","role":"Line Producer","company":"Longwick Post","industry":"Film and TV","city":"Seattle","profession":"Project Manager","also":["Designer"],"projects":[],"topics":["chess"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Amy Hill","role":"General Manager","company":"Foxglove Cider House","industry":"Hospitality","city":"Seattle","profession":"Operations Manager","also":[],"projects":[],"topics":[],"metAt":"Winter Arts Benefit","knownBy":[3,0,0,3],"lastContact":"2026-09-19","doNotAsk":false},{"name":"Amy Murphy","role":"Post Sound Mixer","company":"Saltbox Films","industry":"Film and TV","city":"Portland","profession":"Audio Engineer","also":["Songwriter"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Amy Roberts","role":"Production Manager","company":"Second Encore Productions","industry":"Live Events","city":"Seattle","profession":"Project Manager","also":["Teacher"],"projects":[],"topics":["film scores","woodworking"],"metAt":"Winter Arts Benefit","knownBy":[2,0,0,4],"lastContact":"2026-11-04","doNotAsk":false},{"name":"Andrew Hamilton","role":"Data Analyst","company":"Stacklight Systems","industry":"Software","city":"Portland","profession":"Analyst","also":[],"projects":["Fifty Small Rooms"],"topics":["board games","synthesizers"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Andrew Stewart","role":"Customer Success Manager","company":"Plainsong Data","industry":"Software","city":"Boise","profession":"Account Manager","also":[],"projects":[],"topics":["typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Angela Davis","role":"Data Analyst","company":"Quietloop","industry":"Software","city":"Seattle","profession":"Analyst","also":[],"projects":[],"topics":["film scores","photography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Angela Lopez","role":"Music Supervisor","company":"Saltbox Films","industry":"Film and TV","city":"Everett","profession":"Music Supervisor","also":["Guitarist","Songwriter"],"projects":[],"topics":["gardening"],"metAt":"","knownBy":[0,1,0,0],"lastContact":"2025-02-12","doNotAsk":false},{"name":"Angela Ramirez","role":"Mastering Engineer","company":"Paper Tide Music","industry":"Music","city":"Bellingham","profession":"Audio Engineer","also":["Producer"],"projects":[],"topics":["ceramics","photography"],"metAt":"Low Tide Music Conference","knownBy":[3,0,0,0],"lastContact":"2026-03-20","doNotAsk":false},{"name":"Anna Adams","role":"General Contractor","company":"Cedar and Plumb","industry":"Construction","city":"Seattle","profession":"Contractor","also":[],"projects":[],"topics":["film scores","poetry"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Anna Gray","role":"Music Supervisor","company":"Saltbox Films","industry":"Film and TV","city":"Everett","profession":"Music Supervisor","also":["Pianist","Video Editor"],"projects":[],"topics":["board games"],"metAt":"","knownBy":[0,3,0,0],"lastContact":"2026-10-27","doNotAsk":false},{"name":"Anna Harris","role":"Session Drummer","company":"Paper Tide Music","industry":"Music","city":"Seattle","profession":"Drummer","also":["Teacher"],"projects":[],"topics":[],"metAt":"Small Shop Summit","knownBy":[3,0,0,0],"lastContact":"2026-11-25","doNotAsk":false},{"name":"Anna Lewis","role":"Account Director","company":"Oddfellow and Wren","industry":"Advertising","city":"Everett","profession":"Account Manager","also":[],"projects":[],"topics":["ceramics","cycling"],"metAt":"","knownBy":[0,0,2,0],"lastContact":"2025-06-04","doNotAsk":false},{"name":"Anna Mitchell","role":"Program Director","company":"Open Door Arts","industry":"Education","city":"Portland","profession":"Operations Manager","also":["Vocalist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Anna Nelson","role":"Session Guitarist","company":"Juniper Static","industry":"Music","city":"Tacoma","profession":"Guitarist","also":[],"projects":[],"topics":["photography"],"metAt":"Cedar Street Mixer","knownBy":[1,0,0,0],"lastContact":"2025-12-27","doNotAsk":false},{"name":"Anna Scott","role":"Staff Composer","company":"Umbrella Pine Interactive","industry":"Games","city":"Seattle","profession":"Songwriter","also":["Photographer"],"projects":["Signal Fires"],"topics":[],"metAt":"","knownBy":[0,3,0,0],"lastContact":"2025-11-11","doNotAsk":false},{"name":"Ashley Harris","role":"Owner","company":"The Crooked Spoon","industry":"Hospitality","city":"Seattle","profession":"Business Owner","also":[],"projects":[],"topics":["cycling"],"metAt":"","knownBy":[0,0,0,3],"lastContact":"2026-04-29","doNotAsk":false},{"name":"Ashley Hunter","role":"Project Manager","company":"Tall Mortar Builders","industry":"Construction","city":"Seattle","profession":"Project Manager","also":[],"projects":[],"topics":["poetry"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Ashley Martin","role":"Session Drummer","company":"Copperfinch Records","industry":"Music","city":"Portland","profession":"Drummer","also":[],"projects":[],"topics":["vinyl"],"metAt":"","knownBy":[0,0,4,0],"lastContact":"2025-07-31","doNotAsk":false},{"name":"Ashley Morris","role":"Community Manager","company":"Umbrella Pine Interactive","industry":"Games","city":"Portland","profession":"Marketer","also":["Audio Engineer"],"projects":[],"topics":["synthesizers","vinyl"],"metAt":"","knownBy":[0,0,2,0],"lastContact":"2025-10-02","doNotAsk":false},{"name":"Ashley Ramirez","role":"Mixing Engineer","company":"Paper Tide Music","industry":"Music","city":"Spokane","profession":"Audio Engineer","also":["Video Editor"],"projects":[],"topics":["cycling"],"metAt":"Cedar Street Mixer","knownBy":[2,0,0,0],"lastContact":"2026-06-21","doNotAsk":false},{"name":"Ashley Roberts","role":"Copywriter","company":"Oddfellow and Wren","industry":"Advertising","city":"Portland","profession":"Writer","also":[],"projects":[],"topics":["cycling","poetry"],"metAt":"","knownBy":[0,1,0,0],"lastContact":"2026-07-10","doNotAsk":false},{"name":"Ashley Wilson","role":"Account Director","company":"Bright Ladder Agency","industry":"Advertising","city":"Portland","profession":"Account Manager","also":[],"projects":["Northbound"],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Ben Campbell","role":"Media Buyer","company":"Tangerine Desk","industry":"Advertising","city":"Bellingham","profession":"Marketer","also":[],"projects":[],"topics":["cycling","photography"],"metAt":"Open Session at Slow Lantern","knownBy":[3,1,0,0],"lastContact":"2026-06-12","doNotAsk":false},{"name":"Ben Diaz","role":"Software Engineer","company":"Quietloop","industry":"Software","city":"Austin","profession":"Software Engineer","also":[],"projects":[],"topics":[],"metAt":"Open Session at Slow Lantern","knownBy":[2,0,0,0],"lastContact":"2025-09-14","doNotAsk":false},{"name":"Ben Flores","role":"Customer Success Manager","company":"Quietloop","industry":"Software","city":"Everett","profession":"Account Manager","also":[],"projects":[],"topics":["chess"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Ben Hunter","role":"Session Guitarist","company":"Ninefold Mastering","industry":"Music","city":"Austin","profession":"Guitarist","also":[],"projects":["Signal Fires","Unfinished Basement"],"topics":["gardening","hiking"],"metAt":"","knownBy":[0,3,0,0],"lastContact":"2026-09-19","doNotAsk":false},{"name":"Ben Murphy","role":"Staff Songwriter","company":"Paper Tide Music","industry":"Music","city":"Vancouver","profession":"Songwriter","also":["Writer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Brian Carter","role":"Music Supervisor","company":"Longwick Post","industry":"Film and TV","city":"Portland","profession":"Music Supervisor","also":["Teacher","Video Editor"],"projects":[],"topics":[],"metAt":"","knownBy":[0,3,0,0],"lastContact":"2026-10-19","doNotAsk":false},{"name":"Brian Diaz","role":"Narrative Designer","company":"Pocket Glacier Games","industry":"Games","city":"Portland","profession":"Writer","also":["Guitarist"],"projects":[],"topics":["ceramics","chess"],"metAt":"","knownBy":[0,3,0,0],"lastContact":"2026-08-17","doNotAsk":false},{"name":"Brian Rogers","role":"Line Producer","company":"Halfmoon Casting","industry":"Film and TV","city":"Los Angeles","profession":"Project Manager","also":[],"projects":[],"topics":["ceramics"],"metAt":"","knownBy":[0,1,0,0],"lastContact":"2026-08-08","doNotAsk":false},{"name":"Brian Watson","role":"Music Supervisor","company":"Longwick Post","industry":"Film and TV","city":"Tacoma","profession":"Music Supervisor","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,5,0,0],"lastContact":"2025-07-15","doNotAsk":false},{"name":"Caleb Baker","role":"Director","company":"Halfmoon Casting","industry":"Film and TV","city":"Portland","profession":"Director","also":[],"projects":[],"topics":["board games","vinyl"],"metAt":"","knownBy":[0,2,0,0],"lastContact":"2025-12-28","doNotAsk":false},{"name":"Caleb Bell","role":"Session Drummer","company":"Paper Tide Music","industry":"Music","city":"Portland","profession":"Drummer","also":["Producer"],"projects":[],"topics":["cooking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Caleb Brooks","role":"Events Coordinator","company":"The Crooked Spoon","industry":"Hospitality","city":"Everett","profession":"Event Planner","also":["Writer","Songwriter"],"projects":[],"topics":["hiking","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Caleb Hunter","role":"Talent Buyer","company":"Gravel Road Presents","industry":"Live Events","city":"Portland","profession":"Booking Agent","also":[],"projects":[],"topics":["board games"],"metAt":"Backline Social","knownBy":[1,0,0,2],"lastContact":"2026-10-24","doNotAsk":false},{"name":"Caleb Patel","role":"Buyer","company":"Pine Street Vinyl","industry":"Retail","city":"Seattle","profession":"Buyer","also":["Vocalist"],"projects":["Midnight Greenhouse","Paper Boats"],"topics":[],"metAt":"","knownBy":[0,0,3,0],"lastContact":"2026-10-14","doNotAsk":false},{"name":"Caleb Shaw","role":"Producer","company":"Slow Lantern Studios","industry":"Music","city":"Everett","profession":"Producer","also":["Guitarist"],"projects":[],"topics":["gardening","photography"],"metAt":"Rainshadow Film Night","knownBy":[4,0,0,0],"lastContact":"2026-07-04","doNotAsk":false},{"name":"Caleb Stewart","role":"Talent Buyer","company":"Northlight Staging","industry":"Live Events","city":"Portland","profession":"Booking Agent","also":[],"projects":[],"topics":[],"metAt":"Backline Social","knownBy":[2,0,0,3],"lastContact":"2026-04-30","doNotAsk":false},{"name":"Caleb Taylor","role":"Creative Director","company":"Fieldnote Media","industry":"Advertising","city":"Seattle","profession":"Designer","also":[],"projects":[],"topics":["cooking"],"metAt":"","knownBy":[0,0,4,0],"lastContact":"2025-11-13","doNotAsk":false},{"name":"Caleb Torres","role":"Store Manager","company":"Pine Street Vinyl","industry":"Retail","city":"Spokane","profession":"Operations Manager","also":[],"projects":["The Quiet Car"],"topics":[],"metAt":"Backline Social","knownBy":[1,0,3,0],"lastContact":"2026-05-11","doNotAsk":false},{"name":"Caleb Ward","role":"Producer","company":"Moth Engine","industry":"Games","city":"Seattle","profession":"Project Manager","also":["Photographer"],"projects":["Paper Boats"],"topics":["typography","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Carla Gomez","role":"Buyer","company":"Moonjar Goods","industry":"Retail","city":"Los Angeles","profession":"Buyer","also":["Pianist"],"projects":[],"topics":["poetry"],"metAt":"Cedar Street Mixer","knownBy":[2,0,0,0],"lastContact":"2025-04-12","doNotAsk":false},{"name":"Carla Stewart","role":"Events Coordinator","company":"The Crooked Spoon","industry":"Hospitality","city":"Los Angeles","profession":"Event Planner","also":[],"projects":["Copper Season"],"topics":[],"metAt":"","knownBy":[0,0,0,4],"lastContact":"2025-10-27","doNotAsk":false},{"name":"Carla Sullivan","role":"Audio Director","company":"Umbrella Pine Interactive","industry":"Games","city":"Portland","profession":"Audio Engineer","also":["Vocalist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,1],"lastContact":"2026-06-05","doNotAsk":false},{"name":"Carlos Anderson","role":"Venue Manager","company":"Second Encore Productions","industry":"Live Events","city":"Spokane","profession":"Venue Manager","also":["Pianist"],"projects":["Night Market Sessions"],"topics":["vinyl"],"metAt":"Backline Social","knownBy":[1,0,0,0],"lastContact":"2026-07-06","doNotAsk":false},{"name":"Carlos Campbell","role":"General Contractor","company":"Tall Mortar Builders","industry":"Construction","city":"Spokane","profession":"Contractor","also":[],"projects":["Kitchen Table Podcast"],"topics":[],"metAt":"","knownBy":[0,2,0,0],"lastContact":"2026-11-02","doNotAsk":false},{"name":"Carlos Graham","role":"Copywriter","company":"Fieldnote Media","industry":"Advertising","city":"Everett","profession":"Writer","also":[],"projects":[],"topics":["gardening"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Carlos Green","role":"Events Coordinator","company":"The Crooked Spoon","industry":"Hospitality","city":"Tacoma","profession":"Event Planner","also":["Pianist"],"projects":[],"topics":["woodworking"],"metAt":"","knownBy":[0,0,0,4],"lastContact":"2026-08-16","doNotAsk":false},{"name":"Carlos Lopez","role":"Owner","company":"Pine Street Vinyl","industry":"Retail","city":"Seattle","profession":"Business Owner","also":[],"projects":[],"topics":["board games","photography"],"metAt":"Winter Arts Benefit","knownBy":[1,0,0,0],"lastContact":"2026-01-07","doNotAsk":false},{"name":"Carlos Miller","role":"Events Coordinator","company":"The Crooked Spoon","industry":"Hospitality","city":"Seattle","profession":"Event Planner","also":[],"projects":[],"topics":["ceramics","photography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Carlos Roberts","role":"Media Buyer","company":"Tangerine Desk","industry":"Advertising","city":"Portland","profession":"Marketer","also":[],"projects":[],"topics":["board games","climbing"],"metAt":"Winter Arts Benefit","knownBy":[4,0,0,0],"lastContact":"2025-06-10","doNotAsk":false},{"name":"Chloe Anderson","role":"Program Director","company":"Willow Bend School District","industry":"Education","city":"Los Angeles","profession":"Operations Manager","also":[],"projects":[],"topics":["hiking","vinyl"],"metAt":"","knownBy":[0,0,3,0],"lastContact":"2026-06-26","doNotAsk":false},{"name":"Chloe Lopez","role":"Mastering Engineer","company":"Slow Lantern Studios","industry":"Music","city":"Vancouver","profession":"Audio Engineer","also":[],"projects":["Midnight Greenhouse"],"topics":["hiking"],"metAt":"Open Session at Slow Lantern","knownBy":[1,0,0,0],"lastContact":"2026-03-26","doNotAsk":false},{"name":"Chloe Price","role":"Front of House Engineer","company":"Second Encore Productions","industry":"Live Events","city":"Portland","profession":"Audio Engineer","also":["Producer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Chris Baker","role":"Audio Director","company":"Moth Engine","industry":"Games","city":"Everett","profession":"Audio Engineer","also":["Photographer","Vocalist"],"projects":[],"topics":["woodworking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Chris Barnes","role":"Production Manager","company":"Gravel Road Presents","industry":"Live Events","city":"Portland","profession":"Project Manager","also":[],"projects":[],"topics":[],"metAt":"Small Shop Summit","knownBy":[1,0,0,0],"lastContact":"2026-01-30","doNotAsk":false},{"name":"Chris Roberts","role":"Session Vocalist","company":"Juniper Static","industry":"Music","city":"Tacoma","profession":"Vocalist","also":["Teacher"],"projects":[],"topics":["cooking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Chris Shaw","role":"Music Supervisor","company":"Halfmoon Casting","industry":"Film and TV","city":"Portland","profession":"Music Supervisor","also":["Drummer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Chris Thompson","role":"Production Manager","company":"Second Encore Productions","industry":"Live Events","city":"Seattle","profession":"Project Manager","also":["Photographer"],"projects":[],"topics":["photography"],"metAt":"Backline Social","knownBy":[3,0,0,3],"lastContact":"2026-02-11","doNotAsk":true},{"name":"Claire Harris","role":"Session Vocalist","company":"Low Orchard Publishing","industry":"Music","city":"Portland","profession":"Vocalist","also":["Pianist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,1,0,0],"lastContact":"2026-04-30","doNotAsk":false},{"name":"Claire Peterson","role":"Director","company":"Saltbox Films","industry":"Film and TV","city":"Austin","profession":"Director","also":["Guitarist"],"projects":[],"topics":[],"metAt":"Winter Arts Benefit","knownBy":[3,0,0,4],"lastContact":"2026-08-12","doNotAsk":false},{"name":"Daniel Green","role":"Strategist","company":"Tangerine Desk","industry":"Advertising","city":"Seattle","profession":"Marketer","also":["Drummer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Daniel Hamilton","role":"Software Engineer","company":"Ferryline Software","industry":"Software","city":"Portland","profession":"Software Engineer","also":[],"projects":[],"topics":["board games","photography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"David Green","role":"Media Buyer","company":"Bright Ladder Agency","industry":"Advertising","city":"Portland","profession":"Marketer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"David Jenkins","role":"Owner","company":"Pine Street Vinyl","industry":"Retail","city":"Portland","profession":"Business Owner","also":["Audio Engineer"],"projects":[],"topics":["vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"David Martin","role":"Label Manager","company":"Copperfinch Records","industry":"Music","city":"Los Angeles","profession":"Label Manager","also":["Teacher","Pianist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"David Shaw","role":"Editor","company":"Tin Heron Pictures","industry":"Film and TV","city":"Seattle","profession":"Video Editor","also":["Designer","Audio Engineer"],"projects":[],"topics":["climbing","gardening"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"David Ward","role":"Audio Director","company":"Moth Engine","industry":"Games","city":"Everett","profession":"Audio Engineer","also":["Video Editor","Vocalist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Diana Flores","role":"Media Buyer","company":"Oddfellow and Wren","industry":"Advertising","city":"Portland","profession":"Marketer","also":["Songwriter"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Diana King","role":"Producer","company":"Copperfinch Records","industry":"Music","city":"Tacoma","profession":"Producer","also":["Drummer"],"projects":["Ferry Tapes"],"topics":["synthesizers"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Diana Nelson","role":"Project Manager","company":"Cedar and Plumb","industry":"Construction","city":"Bellingham","profession":"Project Manager","also":[],"projects":["Borrowed Tools"],"topics":[],"metAt":"Loading Dock Meetup","knownBy":[3,4,0,5],"lastContact":"2026-10-31","doNotAsk":false},{"name":"Diana Price","role":"Session Drummer","company":"Low Orchard Publishing","industry":"Music","city":"Everett","profession":"Drummer","also":["Vocalist"],"projects":[],"topics":["chess","photography"],"metAt":"Loading Dock Meetup","knownBy":[4,0,0,0],"lastContact":"2026-09-16","doNotAsk":false},{"name":"Ella Clark","role":"Session Vocalist","company":"Low Orchard Publishing","industry":"Music","city":"Seattle","profession":"Vocalist","also":["Photographer","Guitarist"],"projects":[],"topics":["chess"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Ella Cooper","role":"General Manager","company":"Foxglove Cider House","industry":"Hospitality","city":"Portland","profession":"Operations Manager","also":["Songwriter"],"projects":["Copper Season"],"topics":["cycling","typography"],"metAt":"","knownBy":[0,0,0,2],"lastContact":"2026-06-23","doNotAsk":false},{"name":"Ella Edwards","role":"Media Buyer","company":"Oddfellow and Wren","industry":"Advertising","city":"Los Angeles","profession":"Marketer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Ella Hill","role":"Session Drummer","company":"Slow Lantern Studios","industry":"Music","city":"Seattle","profession":"Drummer","also":["Guitarist"],"projects":[],"topics":["ceramics"],"metAt":"Winter Arts Benefit","knownBy":[1,0,0,0],"lastContact":"2025-07-03","doNotAsk":false},{"name":"Ella Peterson","role":"Software Engineer","company":"Harbor Kettle Labs","industry":"Software","city":"Portland","profession":"Software Engineer","also":["Photographer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,2,0],"lastContact":"2025-02-28","doNotAsk":false},{"name":"Emily Hall","role":"Account Director","company":"Tangerine Desk","industry":"Advertising","city":"Tacoma","profession":"Account Manager","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,4,0,0],"lastContact":"2026-10-23","doNotAsk":false},{"name":"Emily Martin","role":"Front of House Engineer","company":"The Velvet Antler","industry":"Live Events","city":"Seattle","profession":"Audio Engineer","also":["Producer","Songwriter"],"projects":[],"topics":["board games","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Emily Williams","role":"Touring Guitarist","company":"The Velvet Antler","industry":"Live Events","city":"Seattle","profession":"Guitarist","also":["Video Editor","Vocalist"],"projects":[],"topics":["cycling","typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Emma Diaz","role":"Creative Director","company":"Tangerine Desk","industry":"Advertising","city":"Los Angeles","profession":"Designer","also":[],"projects":[],"topics":["chess"],"metAt":"Cedar Street Mixer","knownBy":[4,0,0,0],"lastContact":"2026-09-25","doNotAsk":false},{"name":"Emma Mitchell","role":"Grants Coordinator","company":"Larkspur College","industry":"Education","city":"Seattle","profession":"Writer","also":["Photographer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Emma Murphy","role":"Project Manager","company":"Ironwren Electric","industry":"Construction","city":"Austin","profession":"Project Manager","also":[],"projects":[],"topics":["board games","gardening"],"metAt":"","knownBy":[0,0,0,3],"lastContact":"2025-11-30","doNotAsk":false},{"name":"Emma Wilson","role":"Production Manager","company":"Second Encore Productions","industry":"Live Events","city":"Portland","profession":"Project Manager","also":[],"projects":[],"topics":["hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Eric Collins","role":"Buyer","company":"Pine Street Vinyl","industry":"Retail","city":"Tacoma","profession":"Buyer","also":[],"projects":[],"topics":["cycling","gardening"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Eric Hamilton","role":"Venue Manager","company":"Second Encore Productions","industry":"Live Events","city":"Seattle","profession":"Venue Manager","also":["Vocalist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Eric Moore","role":"General Manager","company":"The Crooked Spoon","industry":"Hospitality","city":"Seattle","profession":"Operations Manager","also":["Producer"],"projects":[],"topics":["cooking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Eric Morris","role":"Media Buyer","company":"Fieldnote Media","industry":"Advertising","city":"Seattle","profession":"Marketer","also":[],"projects":[],"topics":["poetry","woodworking"],"metAt":"","knownBy":[0,4,0,0],"lastContact":"2025-07-08","doNotAsk":false},{"name":"Eric Taylor","role":"Label Manager","company":"Paper Tide Music","industry":"Music","city":"Spokane","profession":"Label Manager","also":["Video Editor","Audio Engineer"],"projects":["Lowercase Letters"],"topics":["vinyl"],"metAt":"Small Shop Summit","knownBy":[3,0,0,0],"lastContact":"2026-01-16","doNotAsk":false},{"name":"Ethan Hall","role":"Music Teacher","company":"Larkspur College","industry":"Education","city":"Everett","profession":"Teacher","also":[],"projects":["Unfinished Basement"],"topics":[],"metAt":"Rainshadow Film Night","knownBy":[3,0,0,0],"lastContact":"2026-04-12","doNotAsk":false},{"name":"Ethan Wilson","role":"Session Drummer","company":"Ninefold Mastering","industry":"Music","city":"Portland","profession":"Drummer","also":["Guitarist"],"projects":[],"topics":["hiking","synthesizers"],"metAt":"Winter Arts Benefit","knownBy":[1,0,0,0],"lastContact":"2026-10-17","doNotAsk":false},{"name":"Grace Barnes","role":"General Contractor","company":"Tall Mortar Builders","industry":"Construction","city":"Seattle","profession":"Contractor","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Grace Gray","role":"Session Guitarist","company":"Copperfinch Records","industry":"Music","city":"Portland","profession":"Guitarist","also":["Pianist"],"projects":[],"topics":["gardening","woodworking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Grace Harris","role":"Narrative Designer","company":"Moth Engine","industry":"Games","city":"Bellingham","profession":"Writer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Grace Parker","role":"Mixing Engineer","company":"Juniper Static","industry":"Music","city":"Everett","profession":"Audio Engineer","also":["Guitarist"],"projects":["Midnight Greenhouse"],"topics":["hiking","typography"],"metAt":"Cedar Street Mixer","knownBy":[1,0,0,0],"lastContact":"2025-09-30","doNotAsk":false},{"name":"Greg Hunter","role":"Touring Guitarist","company":"Gravel Road Presents","industry":"Live Events","city":"Seattle","profession":"Guitarist","also":["Drummer"],"projects":[],"topics":["poetry"],"metAt":"","knownBy":[0,0,0,3],"lastContact":"2025-09-29","doNotAsk":false},{"name":"Greg King","role":"Buyer","company":"Pine Street Vinyl","industry":"Retail","city":"Seattle","profession":"Buyer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Greg Miller","role":"Grants Coordinator","company":"Willow Bend School District","industry":"Education","city":"Seattle","profession":"Writer","also":[],"projects":[],"topics":["cooking"],"metAt":"","knownBy":[0,0,2,0],"lastContact":"2026-05-13","doNotAsk":false},{"name":"Hannah Baker","role":"Production Manager","company":"Gravel Road Presents","industry":"Live Events","city":"Portland","profession":"Project Manager","also":[],"projects":[],"topics":["synthesizers"],"metAt":"Low Tide Music Conference","knownBy":[3,0,0,2],"lastContact":"2026-10-21","doNotAsk":false},{"name":"Hannah Davis","role":"Narrative Designer","company":"Umbrella Pine Interactive","industry":"Games","city":"Los Angeles","profession":"Writer","also":["Producer","Vocalist"],"projects":["Salt and Static"],"topics":["chess","hiking"],"metAt":"","knownBy":[0,2,0,0],"lastContact":"2026-04-19","doNotAsk":false},{"name":"Hannah Graham","role":"Data Analyst","company":"Plainsong Data","industry":"Software","city":"Tacoma","profession":"Analyst","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,3,0],"lastContact":"2026-11-15","doNotAsk":false},{"name":"Hannah Jones","role":"Software Engineer","company":"Plainsong Data","industry":"Software","city":"Los Angeles","profession":"Software Engineer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Hannah Parker","role":"Venue Manager","company":"Bramble Hall","industry":"Live Events","city":"Everett","profession":"Venue Manager","also":["Drummer","Guitarist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Hannah White","role":"Software Engineer","company":"Stacklight Systems","industry":"Software","city":"Portland","profession":"Software Engineer","also":[],"projects":["Fifty Small Rooms"],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Hannah Wood","role":"Project Manager","company":"Cedar and Plumb","industry":"Construction","city":"Portland","profession":"Project Manager","also":[],"projects":[],"topics":["photography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Henry Baker","role":"Label Manager","company":"Juniper Static","industry":"Music","city":"Bellingham","profession":"Label Manager","also":[],"projects":["The Long Weekend"],"topics":["synthesizers"],"metAt":"Rainshadow Film Night","knownBy":[3,0,0,0],"lastContact":"2025-09-30","doNotAsk":true},{"name":"Henry Rogers","role":"Music Teacher","company":"Willow Bend School District","industry":"Education","city":"Portland","profession":"Teacher","also":[],"projects":[],"topics":["film scores"],"metAt":"","knownBy":[0,0,2,0],"lastContact":"2026-08-06","doNotAsk":false},{"name":"Henry York","role":"Project Manager","company":"Tall Mortar Builders","industry":"Construction","city":"Seattle","profession":"Project Manager","also":[],"projects":[],"topics":["hiking"],"metAt":"Open Session at Slow Lantern","knownBy":[3,0,0,0],"lastContact":"2026-05-01","doNotAsk":false},{"name":"Holly Bell","role":"Editor","company":"Tin Heron Pictures","industry":"Film and TV","city":"Everett","profession":"Video Editor","also":["Pianist","Guitarist"],"projects":[],"topics":["chess"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Holly Campbell","role":"Product Manager","company":"Stacklight Systems","industry":"Software","city":"Portland","profession":"Project Manager","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Holly Green","role":"Events Coordinator","company":"The Crooked Spoon","industry":"Hospitality","city":"Los Angeles","profession":"Event Planner","also":["Vocalist"],"projects":[],"topics":["cooking","vinyl"],"metAt":"Small Shop Summit","knownBy":[5,0,0,0],"lastContact":"2025-04-01","doNotAsk":false},{"name":"Holly Hayes","role":"Strategist","company":"Oddfellow and Wren","industry":"Advertising","city":"Portland","profession":"Marketer","also":[],"projects":[],"topics":["board games","chess"],"metAt":"Open Session at Slow Lantern","knownBy":[1,3,3,0],"lastContact":"2025-02-12","doNotAsk":false},{"name":"Holly Morgan","role":"Copywriter","company":"Fieldnote Media","industry":"Advertising","city":"Bellingham","profession":"Writer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Holly Scott","role":"Production Manager","company":"The Velvet Antler","industry":"Live Events","city":"Seattle","profession":"Project Manager","also":[],"projects":[],"topics":["board games"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Holly Stewart","role":"Staff Composer","company":"Pocket Glacier Games","industry":"Games","city":"Spokane","profession":"Songwriter","also":["Teacher"],"projects":[],"topics":["woodworking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Holly Torres","role":"Strategist","company":"Tangerine Desk","industry":"Advertising","city":"Austin","profession":"Marketer","also":["Writer"],"projects":[],"topics":["cycling","hiking"],"metAt":"Loading Dock Meetup","knownBy":[2,0,0,0],"lastContact":"2026-10-07","doNotAsk":false},{"name":"Ian Foster","role":"Label Manager","company":"Copperfinch Records","industry":"Music","city":"Tacoma","profession":"Label Manager","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Ian Turner","role":"Copywriter","company":"Tangerine Desk","industry":"Advertising","city":"Portland","profession":"Writer","also":["Songwriter"],"projects":[],"topics":[],"metAt":"","knownBy":[0,2,0,0],"lastContact":"2026-11-17","doNotAsk":false},{"name":"Ian Wilson","role":"Narrative Designer","company":"Umbrella Pine Interactive","industry":"Games","city":"Seattle","profession":"Writer","also":["Photographer"],"projects":[],"topics":["ceramics","film scores"],"metAt":"","knownBy":[0,4,0,0],"lastContact":"2025-04-13","doNotAsk":false},{"name":"Isaac Gray","role":"Line Producer","company":"Saltbox Films","industry":"Film and TV","city":"Seattle","profession":"Project Manager","also":["Teacher","Vocalist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,4,0,0],"lastContact":"2026-05-23","doNotAsk":false},{"name":"Isaac King","role":"Label Manager","company":"Juniper Static","industry":"Music","city":"Everett","profession":"Label Manager","also":[],"projects":[],"topics":["gardening"],"metAt":"Small Shop Summit","knownBy":[1,0,0,0],"lastContact":"2026-07-03","doNotAsk":false},{"name":"Isaac Ramirez","role":"Mixing Engineer","company":"Copperfinch Records","industry":"Music","city":"Boise","profession":"Audio Engineer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,4,0],"lastContact":"2025-06-21","doNotAsk":false},{"name":"Jack Moore","role":"Session Vocalist","company":"Copperfinch Records","industry":"Music","city":"Los Angeles","profession":"Vocalist","also":["Producer"],"projects":["First Snow Benefit"],"topics":["typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Jack Morris","role":"Merchandiser","company":"Second Fret Guitars","industry":"Retail","city":"Seattle","profession":"Marketer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Jack Price","role":"Session Guitarist","company":"Paper Tide Music","industry":"Music","city":"Everett","profession":"Guitarist","also":[],"projects":[],"topics":["typography"],"metAt":"","knownBy":[0,0,0,5],"lastContact":"2026-05-31","doNotAsk":false},{"name":"Jacob Brooks","role":"Staff Composer","company":"Pocket Glacier Games","industry":"Games","city":"Bellingham","profession":"Songwriter","also":["Teacher","Photographer"],"projects":["Paper Boats"],"topics":["vinyl"],"metAt":"","knownBy":[0,3,0,0],"lastContact":"2026-06-13","doNotAsk":false},{"name":"Jacob Cooper","role":"Director","company":"Tin Heron Pictures","industry":"Film and TV","city":"Seattle","profession":"Director","also":["Producer"],"projects":[],"topics":["ceramics","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Jacob Hayes","role":"Producer","company":"Slow Lantern Studios","industry":"Music","city":"Portland","profession":"Producer","also":["Guitarist","Drummer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Jacob Hunter","role":"Front of House Engineer","company":"Bramble Hall","industry":"Live Events","city":"Bellingham","profession":"Audio Engineer","also":[],"projects":[],"topics":["woodworking"],"metAt":"","knownBy":[0,0,0,4],"lastContact":"2025-02-11","doNotAsk":false},{"name":"Jacob Lewis","role":"Events Coordinator","company":"Marrow and Pine","industry":"Hospitality","city":"Portland","profession":"Event Planner","also":["Songwriter","Producer"],"projects":[],"topics":["board games","chess"],"metAt":"Backline Social","knownBy":[4,0,0,0],"lastContact":"2026-08-06","doNotAsk":false},{"name":"Jacob Walker","role":"Customer Success Manager","company":"Quietloop","industry":"Software","city":"Portland","profession":"Account Manager","also":["Drummer"],"projects":[],"topics":["gardening","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Jane Green","role":"Front of House Engineer","company":"Northlight Staging","industry":"Live Events","city":"Seattle","profession":"Audio Engineer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Jane Porter","role":"Beverage Director","company":"The Crooked Spoon","industry":"Hospitality","city":"Everett","profession":"Buyer","also":[],"projects":[],"topics":["chess"],"metAt":"","knownBy":[0,0,0,2],"lastContact":"2026-09-13","doNotAsk":false},{"name":"Jane Sullivan","role":"General Manager","company":"Foxglove Cider House","industry":"Hospitality","city":"Bellingham","profession":"Operations Manager","also":["Audio Engineer","Vocalist"],"projects":[],"topics":["typography"],"metAt":"","knownBy":[0,0,0,2],"lastContact":"2026-06-25","doNotAsk":false},{"name":"Jenna Butler","role":"Music Teacher","company":"Larkspur College","industry":"Education","city":"Portland","profession":"Teacher","also":["Audio Engineer"],"projects":["Glass Orchard","Halfway House Tour"],"topics":[],"metAt":"","knownBy":[0,0,3,0],"lastContact":"2026-06-24","doNotAsk":false},{"name":"Jenna Evans","role":"Merchandiser","company":"Moonjar Goods","industry":"Retail","city":"Portland","profession":"Marketer","also":[],"projects":[],"topics":["film scores"],"metAt":"","knownBy":[0,0,1,0],"lastContact":"2026-07-03","doNotAsk":false},{"name":"Jenna Sullivan","role":"Project Manager","company":"Tall Mortar Builders","industry":"Construction","city":"Everett","profession":"Project Manager","also":["Pianist"],"projects":[],"topics":["typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Julia Fisher","role":"Owner","company":"The Crooked Spoon","industry":"Hospitality","city":"Everett","profession":"Business Owner","also":["Pianist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,3],"lastContact":"2026-06-30","doNotAsk":false},{"name":"Julia Hall","role":"Creative Director","company":"Fieldnote Media","industry":"Advertising","city":"Boise","profession":"Designer","also":[],"projects":["Ferry Tapes"],"topics":["synthesizers"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Julia Patel","role":"General Manager","company":"Marrow and Pine","industry":"Hospitality","city":"Portland","profession":"Operations Manager","also":["Video Editor","Guitarist"],"projects":["Salt and Static"],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Karen Fisher","role":"Customer Success Manager","company":"Stacklight Systems","industry":"Software","city":"Boise","profession":"Account Manager","also":[],"projects":["The Long Weekend"],"topics":["poetry"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Karen Martin","role":"Estimator","company":"Ironwren Electric","industry":"Construction","city":"Tacoma","profession":"Estimator","also":["Vocalist"],"projects":[],"topics":["cooking","hiking"],"metAt":"","knownBy":[0,0,0,2],"lastContact":"2026-01-15","doNotAsk":false},{"name":"Karen White","role":"Owner","company":"The Crooked Spoon","industry":"Hospitality","city":"Everett","profession":"Business Owner","also":[],"projects":["Salt and Static"],"topics":["cycling","woodworking"],"metAt":"Cedar Street Mixer","knownBy":[1,0,0,0],"lastContact":"2026-11-21","doNotAsk":false},{"name":"Kate Ramirez","role":"Revenue Operations Manager","company":"Ferryline Software","industry":"Software","city":"Tacoma","profession":"Operations Manager","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,4],"lastContact":"2026-08-19","doNotAsk":false},{"name":"Kate Roberts","role":"Producer","company":"Umbrella Pine Interactive","industry":"Games","city":"Tacoma","profession":"Project Manager","also":["Teacher"],"projects":[],"topics":[],"metAt":"","knownBy":[0,4,0,0],"lastContact":"2026-05-16","doNotAsk":false},{"name":"Kate Robinson","role":"Music Teacher","company":"Open Door Arts","industry":"Education","city":"Seattle","profession":"Teacher","also":[],"projects":[],"topics":["climbing","film scores"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Kate Ward","role":"Copywriter","company":"Tangerine Desk","industry":"Advertising","city":"Seattle","profession":"Writer","also":[],"projects":[],"topics":["synthesizers","typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Kevin Bell","role":"Grants Coordinator","company":"Larkspur College","industry":"Education","city":"Everett","profession":"Writer","also":[],"projects":["Halfway House Tour"],"topics":["hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Kevin Hayes","role":"Electrician","company":"Tall Mortar Builders","industry":"Construction","city":"Seattle","profession":"Electrician","also":["Video Editor"],"projects":[],"topics":["cycling","photography"],"metAt":"","knownBy":[0,0,0,4],"lastContact":"2026-03-27","doNotAsk":false},{"name":"Kevin Morgan","role":"Software Engineer","company":"Quietloop","industry":"Software","city":"Los Angeles","profession":"Software Engineer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Kevin Ramirez","role":"Electrician","company":"Ironwren Electric","industry":"Construction","city":"Seattle","profession":"Electrician","also":["Video Editor"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Laura Davis","role":"Director","company":"Longwick Post","industry":"Film and TV","city":"Los Angeles","profession":"Director","also":[],"projects":["Ferry Tapes"],"topics":["typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Laura Lewis","role":"Session Guitarist","company":"Ninefold Mastering","industry":"Music","city":"Tacoma","profession":"Guitarist","also":[],"projects":[],"topics":["hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Laura Lopez","role":"Creative Director","company":"Fieldnote Media","industry":"Advertising","city":"Portland","profession":"Designer","also":["Photographer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Laura Morris","role":"Touring Guitarist","company":"Bramble Hall","industry":"Live Events","city":"Seattle","profession":"Guitarist","also":["Audio Engineer"],"projects":[],"topics":["photography","vinyl"],"metAt":"Low Tide Music Conference","knownBy":[3,0,0,3],"lastContact":"2026-06-28","doNotAsk":false},{"name":"Laura Nelson","role":"Revenue Operations Manager","company":"Plainsong Data","industry":"Software","city":"Seattle","profession":"Operations Manager","also":[],"projects":[],"topics":["chess","synthesizers"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Laura Porter","role":"Session Vocalist","company":"Low Orchard Publishing","industry":"Music","city":"Everett","profession":"Vocalist","also":["Writer"],"projects":[],"topics":["film scores","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Leah Collins","role":"Session Drummer","company":"Low Orchard Publishing","industry":"Music","city":"Everett","profession":"Drummer","also":["Songwriter"],"projects":[],"topics":[],"metAt":"Small Shop Summit","knownBy":[1,1,4,0],"lastContact":"2025-02-11","doNotAsk":false},{"name":"Leah Diaz","role":"Session Drummer","company":"Ninefold Mastering","industry":"Music","city":"Seattle","profession":"Drummer","also":["Designer"],"projects":[],"topics":["board games","ceramics"],"metAt":"Low Tide Music Conference","knownBy":[3,0,0,0],"lastContact":"2026-08-02","doNotAsk":false},{"name":"Leah Ward","role":"Narrative Designer","company":"Umbrella Pine Interactive","industry":"Games","city":"Bellingham","profession":"Writer","also":["Drummer","Teacher"],"projects":[],"topics":[],"metAt":"","knownBy":[0,3,2,0],"lastContact":"2026-11-18","doNotAsk":false},{"name":"Leo Russell","role":"Mastering Engineer","company":"Low Orchard Publishing","industry":"Music","city":"Seattle","profession":"Audio Engineer","also":["Producer"],"projects":[],"topics":["board games","poetry"],"metAt":"Backline Social","knownBy":[5,0,0,0],"lastContact":"2025-12-09","doNotAsk":false},{"name":"Leo Turner","role":"Production Manager","company":"The Velvet Antler","industry":"Live Events","city":"Everett","profession":"Project Manager","also":["Songwriter"],"projects":["Night Market Sessions"],"topics":["board games"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Lily Green","role":"Grants Coordinator","company":"Open Door Arts","industry":"Education","city":"Austin","profession":"Writer","also":[],"projects":[],"topics":["poetry"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Lily Hamilton","role":"Touring Guitarist","company":"Bramble Hall","industry":"Live Events","city":"Portland","profession":"Guitarist","also":["Drummer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Lily Reed","role":"Editor","company":"Tin Heron Pictures","industry":"Film and TV","city":"Seattle","profession":"Video Editor","also":["Writer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Lucas Harris","role":"Estimator","company":"Cedar and Plumb","industry":"Construction","city":"Vancouver","profession":"Estimator","also":[],"projects":[],"topics":["vinyl","woodworking"],"metAt":"Low Tide Music Conference","knownBy":[3,0,0,1],"lastContact":"2025-12-17","doNotAsk":false},{"name":"Lucas Stewart","role":"Front of House Engineer","company":"The Velvet Antler","industry":"Live Events","city":"Seattle","profession":"Audio Engineer","also":["Songwriter"],"projects":[],"topics":["cycling","photography"],"metAt":"Cedar Street Mixer","knownBy":[2,0,0,0],"lastContact":"2026-05-01","doNotAsk":false},{"name":"Lucas White","role":"Account Director","company":"Oddfellow and Wren","industry":"Advertising","city":"Portland","profession":"Account Manager","also":["Teacher"],"projects":[],"topics":["poetry","synthesizers"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Lucas Wood","role":"Grants Coordinator","company":"Open Door Arts","industry":"Education","city":"Los Angeles","profession":"Writer","also":[],"projects":[],"topics":["cooking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Maria Anderson","role":"Staff Songwriter","company":"Low Orchard Publishing","industry":"Music","city":"Seattle","profession":"Songwriter","also":["Audio Engineer"],"projects":[],"topics":[],"metAt":"Cedar Street Mixer","knownBy":[3,0,0,0],"lastContact":"2026-05-07","doNotAsk":false},{"name":"Maria Collins","role":"General Manager","company":"Foxglove Cider House","industry":"Hospitality","city":"Portland","profession":"Operations Manager","also":["Guitarist"],"projects":[],"topics":["ceramics","photography"],"metAt":"","knownBy":[0,0,0,3],"lastContact":"2025-01-30","doNotAsk":false},{"name":"Maria Patel","role":"Music Supervisor","company":"Saltbox Films","industry":"Film and TV","city":"Seattle","profession":"Music Supervisor","also":["Vocalist"],"projects":["First Snow Benefit"],"topics":["photography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Maria Taylor","role":"Editor","company":"Saltbox Films","industry":"Film and TV","city":"Everett","profession":"Video Editor","also":["Producer"],"projects":[],"topics":["climbing","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Maria York","role":"Estimator","company":"Tall Mortar Builders","industry":"Construction","city":"Bellingham","profession":"Estimator","also":["Producer","Audio Engineer"],"projects":[],"topics":["board games","synthesizers"],"metAt":"Low Tide Music Conference","knownBy":[2,0,0,0],"lastContact":"2026-03-29","doNotAsk":false},{"name":"Mark Hayes","role":"Data Analyst","company":"Quietloop","industry":"Software","city":"Bellingham","profession":"Analyst","also":[],"projects":[],"topics":["gardening"],"metAt":"","knownBy":[0,0,5,0],"lastContact":"2026-11-28","doNotAsk":false},{"name":"Mark Perez","role":"Buyer","company":"Second Fret Guitars","industry":"Retail","city":"Los Angeles","profession":"Buyer","also":["Photographer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Matt Bell","role":"Data Analyst","company":"Quietloop","industry":"Software","city":"Everett","profession":"Analyst","also":["Guitarist","Video Editor"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Matt Nelson","role":"Session Drummer","company":"Slow Lantern Studios","industry":"Music","city":"Seattle","profession":"Drummer","also":[],"projects":["Copper Season"],"topics":["chess"],"metAt":"Rainshadow Film Night","knownBy":[4,0,0,0],"lastContact":"2025-11-27","doNotAsk":false},{"name":"Matt Taylor","role":"Beverage Director","company":"Foxglove Cider House","industry":"Hospitality","city":"Everett","profession":"Buyer","also":[],"projects":[],"topics":["board games"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Megan Parker","role":"Merchandiser","company":"Second Fret Guitars","industry":"Retail","city":"Portland","profession":"Marketer","also":[],"projects":[],"topics":["hiking"],"metAt":"Winter Arts Benefit","knownBy":[2,0,4,0],"lastContact":"2026-07-19","doNotAsk":true},{"name":"Megan Ward","role":"Media Buyer","company":"Bright Ladder Agency","industry":"Advertising","city":"Seattle","profession":"Marketer","also":[],"projects":["Fifty Small Rooms"],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Miles Hughes","role":"Project Manager","company":"Tall Mortar Builders","industry":"Construction","city":"Seattle","profession":"Project Manager","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,2],"lastContact":"2026-10-16","doNotAsk":false},{"name":"Miles Hunter","role":"Session Guitarist","company":"Juniper Static","industry":"Music","city":"Vancouver","profession":"Guitarist","also":["Producer"],"projects":["First Snow Benefit","Unfinished Basement"],"topics":["synthesizers"],"metAt":"Loading Dock Meetup","knownBy":[4,2,0,0],"lastContact":"2026-07-02","doNotAsk":false},{"name":"Miles Mitchell","role":"Professor","company":"Willow Bend School District","industry":"Education","city":"Portland","profession":"Teacher","also":[],"projects":["Halfway House Tour"],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Molly Shaw","role":"Program Director","company":"Larkspur College","industry":"Education","city":"Vancouver","profession":"Operations Manager","also":[],"projects":[],"topics":["poetry"],"metAt":"Small Shop Summit","knownBy":[2,0,0,4],"lastContact":"2026-04-10","doNotAsk":false},{"name":"Molly Turner","role":"Community Manager","company":"Pocket Glacier Games","industry":"Games","city":"Portland","profession":"Marketer","also":["Audio Engineer","Producer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,3,0,0],"lastContact":"2026-07-05","doNotAsk":false},{"name":"Nathan Morgan","role":"Staff Composer","company":"Umbrella Pine Interactive","industry":"Games","city":"Bellingham","profession":"Songwriter","also":[],"projects":[],"topics":["vinyl"],"metAt":"","knownBy":[0,0,0,5],"lastContact":"2025-06-19","doNotAsk":false},{"name":"Nick Baker","role":"Mastering Engineer","company":"Juniper Static","industry":"Music","city":"Seattle","profession":"Audio Engineer","also":["Drummer"],"projects":[],"topics":["board games","typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Nick Edwards","role":"Line Producer","company":"Tin Heron Pictures","industry":"Film and TV","city":"Bellingham","profession":"Project Manager","also":["Drummer"],"projects":[],"topics":["hiking","photography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Nick Ward","role":"Grants Coordinator","company":"Larkspur College","industry":"Education","city":"Bellingham","profession":"Writer","also":["Guitarist"],"projects":["Glass Orchard"],"topics":[],"metAt":"","knownBy":[0,0,2,0],"lastContact":"2025-05-01","doNotAsk":false},{"name":"Nick York","role":"Community Manager","company":"Moth Engine","industry":"Games","city":"Seattle","profession":"Marketer","also":["Audio Engineer"],"projects":[],"topics":[],"metAt":"Winter Arts Benefit","knownBy":[3,0,0,0],"lastContact":"2025-12-22","doNotAsk":false},{"name":"Nina Diaz","role":"Store Manager","company":"Moonjar Goods","industry":"Retail","city":"Seattle","profession":"Operations Manager","also":["Vocalist"],"projects":["Radio Meadow"],"topics":["synthesizers","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Nina Edwards","role":"Data Analyst","company":"Ferryline Software","industry":"Software","city":"Vancouver","profession":"Analyst","also":[],"projects":["Lowercase Letters"],"topics":[],"metAt":"","knownBy":[0,0,4,0],"lastContact":"2026-03-26","doNotAsk":false},{"name":"Nina Green","role":"Post Sound Mixer","company":"Halfmoon Casting","industry":"Film and TV","city":"Seattle","profession":"Audio Engineer","also":[],"projects":[],"topics":[],"metAt":"Backline Social","knownBy":[5,0,0,0],"lastContact":"2026-11-03","doNotAsk":false},{"name":"Nina Walker","role":"Program Director","company":"Willow Bend School District","industry":"Education","city":"Spokane","profession":"Operations Manager","also":["Photographer"],"projects":[],"topics":["ceramics"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Noah Diaz","role":"Store Manager","company":"Pine Street Vinyl","industry":"Retail","city":"Portland","profession":"Operations Manager","also":[],"projects":[],"topics":["hiking"],"metAt":"Winter Arts Benefit","knownBy":[3,0,0,0],"lastContact":"2025-12-25","doNotAsk":false},{"name":"Noah Lopez","role":"Beverage Director","company":"Marrow and Pine","industry":"Hospitality","city":"Seattle","profession":"Buyer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,2,0,4],"lastContact":"2026-07-28","doNotAsk":false},{"name":"Nora Anderson","role":"Customer Success Manager","company":"Quietloop","industry":"Software","city":"Boise","profession":"Account Manager","also":["Drummer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Nora Sullivan","role":"Strategist","company":"Tangerine Desk","industry":"Advertising","city":"Tacoma","profession":"Marketer","also":["Songwriter"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Nora Ward","role":"Touring Guitarist","company":"Northlight Staging","industry":"Live Events","city":"Vancouver","profession":"Guitarist","also":["Video Editor","Pianist"],"projects":["Night Market Sessions"],"topics":["hiking"],"metAt":"Low Tide Music Conference","knownBy":[1,0,0,0],"lastContact":"2026-05-31","doNotAsk":false},{"name":"Olivia Bennett","role":"Editor","company":"Longwick Post","industry":"Film and TV","city":"Bellingham","profession":"Video Editor","also":["Writer"],"projects":[],"topics":["chess","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Olivia Lewis","role":"Owner","company":"Moonjar Goods","industry":"Retail","city":"Los Angeles","profession":"Business Owner","also":[],"projects":["Radio Meadow"],"topics":["film scores","hiking"],"metAt":"","knownBy":[0,0,5,0],"lastContact":"2026-08-20","doNotAsk":false},{"name":"Olivia Nguyen","role":"Estimator","company":"Ironwren Electric","industry":"Construction","city":"Los Angeles","profession":"Estimator","also":["Songwriter"],"projects":["Northbound"],"topics":["gardening"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Oscar Price","role":"Session Guitarist","company":"Copperfinch Records","industry":"Music","city":"Seattle","profession":"Guitarist","also":["Pianist"],"projects":[],"topics":[],"metAt":"Cedar Street Mixer","knownBy":[5,0,0,0],"lastContact":"2026-04-27","doNotAsk":false},{"name":"Oscar Reed","role":"Label Manager","company":"Copperfinch Records","industry":"Music","city":"Everett","profession":"Label Manager","also":[],"projects":[],"topics":[],"metAt":"Winter Arts Benefit","knownBy":[3,0,0,0],"lastContact":"2026-11-03","doNotAsk":false},{"name":"Oscar Rogers","role":"Line Producer","company":"Saltbox Films","industry":"Film and TV","city":"Boise","profession":"Project Manager","also":["Writer"],"projects":[],"topics":["vinyl"],"metAt":"","knownBy":[0,4,0,0],"lastContact":"2026-03-31","doNotAsk":false},{"name":"Oscar Russell","role":"Touring Guitarist","company":"Northlight Staging","industry":"Live Events","city":"Portland","profession":"Guitarist","also":[],"projects":["Night Market Sessions"],"topics":["gardening","poetry"],"metAt":"","knownBy":[0,1,0,0],"lastContact":"2026-09-26","doNotAsk":false},{"name":"Owen Cooper","role":"Software Engineer","company":"Plainsong Data","industry":"Software","city":"Seattle","profession":"Software Engineer","also":[],"projects":[],"topics":[],"metAt":"Loading Dock Meetup","knownBy":[1,0,5,0],"lastContact":"2026-04-17","doNotAsk":false},{"name":"Owen Jones","role":"Production Manager","company":"Second Encore Productions","industry":"Live Events","city":"Bellingham","profession":"Project Manager","also":["Teacher"],"projects":["Radio Meadow","The Quiet Car"],"topics":["cycling","film scores"],"metAt":"","knownBy":[0,0,0,4],"lastContact":"2026-06-13","doNotAsk":false},{"name":"Owen King","role":"Staff Songwriter","company":"Low Orchard Publishing","industry":"Music","city":"Austin","profession":"Songwriter","also":["Pianist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Owen Nguyen","role":"General Contractor","company":"Tall Mortar Builders","industry":"Construction","city":"Seattle","profession":"Contractor","also":[],"projects":["Borrowed Tools"],"topics":["cycling","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Owen Patel","role":"General Contractor","company":"Ironwren Electric","industry":"Construction","city":"Bellingham","profession":"Contractor","also":["Teacher"],"projects":["Borrowed Tools"],"topics":["film scores","hiking"],"metAt":"","knownBy":[0,0,0,2],"lastContact":"2026-06-08","doNotAsk":false},{"name":"Priya Johnson","role":"Production Manager","company":"Northlight Staging","industry":"Live Events","city":"Los Angeles","profession":"Project Manager","also":[],"projects":[],"topics":["ceramics","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Priya Murphy","role":"Project Manager","company":"Cedar and Plumb","industry":"Construction","city":"Portland","profession":"Project Manager","also":["Teacher"],"projects":[],"topics":["hiking","poetry"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Rachel Flores","role":"Line Producer","company":"Tin Heron Pictures","industry":"Film and TV","city":"Portland","profession":"Project Manager","also":[],"projects":[],"topics":["vinyl"],"metAt":"Cedar Street Mixer","knownBy":[3,4,0,0],"lastContact":"2026-10-09","doNotAsk":false},{"name":"Rachel Hill","role":"Professor","company":"Willow Bend School District","industry":"Education","city":"Everett","profession":"Teacher","also":[],"projects":[],"topics":["chess","cooking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Rachel Hughes","role":"Revenue Operations Manager","company":"Stacklight Systems","industry":"Software","city":"Everett","profession":"Operations Manager","also":[],"projects":["The Long Weekend"],"topics":["climbing","synthesizers"],"metAt":"Loading Dock Meetup","knownBy":[4,0,3,0],"lastContact":"2026-09-04","doNotAsk":false},{"name":"Rosa Foster","role":"Production Manager","company":"The Velvet Antler","industry":"Live Events","city":"Tacoma","profession":"Project Manager","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,4],"lastContact":"2026-11-22","doNotAsk":false},{"name":"Rosa Green","role":"Data Analyst","company":"Plainsong Data","industry":"Software","city":"Portland","profession":"Analyst","also":[],"projects":[],"topics":["cooking","gardening"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Rosa Morris","role":"Music Teacher","company":"Larkspur College","industry":"Education","city":"Portland","profession":"Teacher","also":[],"projects":["Glass Orchard"],"topics":[],"metAt":"","knownBy":[0,0,4,0],"lastContact":"2026-09-20","doNotAsk":false},{"name":"Rosa Robinson","role":"Software Engineer","company":"Harbor Kettle Labs","industry":"Software","city":"Los Angeles","profession":"Software Engineer","also":[],"projects":[],"topics":["film scores","gardening"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Rosa Russell","role":"General Contractor","company":"Ironwren Electric","industry":"Construction","city":"Tacoma","profession":"Contractor","also":[],"projects":[],"topics":["typography","vinyl"],"metAt":"Low Tide Music Conference","knownBy":[4,0,0,1],"lastContact":"2026-05-11","doNotAsk":false},{"name":"Rosa Sanders","role":"Account Director","company":"Bright Ladder Agency","industry":"Advertising","city":"Bellingham","profession":"Account Manager","also":[],"projects":[],"topics":["synthesizers"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Rosa Sullivan","role":"Owner","company":"The Crooked Spoon","industry":"Hospitality","city":"Seattle","profession":"Business Owner","also":[],"projects":[],"topics":["gardening","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Rosa Walker","role":"Mastering Engineer","company":"Juniper Static","industry":"Music","city":"Seattle","profession":"Audio Engineer","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Ryan Barnes","role":"Staff Songwriter","company":"Juniper Static","industry":"Music","city":"Portland","profession":"Songwriter","also":["Guitarist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Ryan Gomez","role":"Session Guitarist","company":"Juniper Static","industry":"Music","city":"Seattle","profession":"Guitarist","also":[],"projects":[],"topics":["gardening","photography"],"metAt":"Low Tide Music Conference","knownBy":[5,0,0,0],"lastContact":"2026-09-02","doNotAsk":false},{"name":"Ryan Hayes","role":"Owner","company":"Pine Street Vinyl","industry":"Retail","city":"Portland","profession":"Business Owner","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,5,0],"lastContact":"2025-04-27","doNotAsk":false},{"name":"Ryan Williams","role":"Creative Director","company":"Fieldnote Media","industry":"Advertising","city":"Seattle","profession":"Designer","also":[],"projects":[],"topics":[],"metAt":"Rainshadow Film Night","knownBy":[3,1,0,0],"lastContact":"2025-09-23","doNotAsk":false},{"name":"Sam Butler","role":"Mastering Engineer","company":"Copperfinch Records","industry":"Music","city":"Vancouver","profession":"Audio Engineer","also":["Pianist","Drummer"],"projects":["Fifty Small Rooms","Midnight Greenhouse"],"topics":["synthesizers"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Sam Hunter","role":"Front of House Engineer","company":"Second Encore Productions","industry":"Live Events","city":"Spokane","profession":"Audio Engineer","also":[],"projects":["Glass Orchard"],"topics":["chess","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Sam Kim","role":"Store Manager","company":"Pine Street Vinyl","industry":"Retail","city":"Portland","profession":"Operations Manager","also":[],"projects":["Paper Boats"],"topics":["cooking"],"metAt":"","knownBy":[0,0,4,3],"lastContact":"2026-10-18","doNotAsk":false},{"name":"Sam Shaw","role":"Community Manager","company":"Moth Engine","industry":"Games","city":"Everett","profession":"Marketer","also":["Video Editor"],"projects":[],"topics":[],"metAt":"","knownBy":[0,4,0,0],"lastContact":"2026-09-19","doNotAsk":false},{"name":"Sean Baker","role":"Talent Buyer","company":"Bramble Hall","industry":"Live Events","city":"Everett","profession":"Booking Agent","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Sean Brooks","role":"Store Manager","company":"Pine Street Vinyl","industry":"Retail","city":"Portland","profession":"Operations Manager","also":["Guitarist","Photographer"],"projects":[],"topics":["board games","poetry"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Sean Foster","role":"Production Manager","company":"Bramble Hall","industry":"Live Events","city":"Seattle","profession":"Project Manager","also":["Pianist"],"projects":[],"topics":[],"metAt":"Small Shop Summit","knownBy":[3,0,0,5],"lastContact":"2025-09-19","doNotAsk":false},{"name":"Sean Hayes","role":"Strategist","company":"Fieldnote Media","industry":"Advertising","city":"Seattle","profession":"Marketer","also":[],"projects":[],"topics":["board games","cycling"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Sean King","role":"Program Director","company":"Open Door Arts","industry":"Education","city":"Los Angeles","profession":"Operations Manager","also":[],"projects":[],"topics":["chess","typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Sean Reyes","role":"Post Sound Mixer","company":"Halfmoon Casting","industry":"Film and TV","city":"Los Angeles","profession":"Audio Engineer","also":[],"projects":[],"topics":["climbing","gardening"],"metAt":"","knownBy":[0,2,0,0],"lastContact":"2026-10-04","doNotAsk":false},{"name":"Sean York","role":"Grants Coordinator","company":"Willow Bend School District","industry":"Education","city":"Seattle","profession":"Writer","also":[],"projects":["Harbor Lights Festival"],"topics":["cooking","synthesizers"],"metAt":"Small Shop Summit","knownBy":[3,0,0,0],"lastContact":"2026-08-18","doNotAsk":false},{"name":"Simon Brooks","role":"General Contractor","company":"Cedar and Plumb","industry":"Construction","city":"Portland","profession":"Contractor","also":["Songwriter"],"projects":["Kitchen Table Podcast"],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Simon Miller","role":"Buyer","company":"Moonjar Goods","industry":"Retail","city":"Los Angeles","profession":"Buyer","also":[],"projects":[],"topics":["film scores","typography"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Simon Stewart","role":"Staff Composer","company":"Pocket Glacier Games","industry":"Games","city":"Seattle","profession":"Songwriter","also":[],"projects":[],"topics":["photography"],"metAt":"","knownBy":[0,2,0,0],"lastContact":"2026-07-21","doNotAsk":false},{"name":"Simon Wilson","role":"Producer","company":"Umbrella Pine Interactive","industry":"Games","city":"Everett","profession":"Project Manager","also":["Writer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Sofia Garcia","role":"Audio Director","company":"Moth Engine","industry":"Games","city":"Tacoma","profession":"Audio Engineer","also":["Drummer"],"projects":[],"topics":["woodworking"],"metAt":"","knownBy":[0,4,0,0],"lastContact":"2025-01-30","doNotAsk":false},{"name":"Sofia Hamilton","role":"Line Producer","company":"Longwick Post","industry":"Film and TV","city":"Seattle","profession":"Project Manager","also":["Guitarist"],"projects":["Harbor Lights Festival"],"topics":["film scores"],"metAt":"","knownBy":[0,4,0,0],"lastContact":"2025-05-17","doNotAsk":false},{"name":"Sofia Taylor","role":"Editor","company":"Halfmoon Casting","industry":"Film and TV","city":"Los Angeles","profession":"Video Editor","also":[],"projects":[],"topics":[],"metAt":"Small Shop Summit","knownBy":[2,0,0,0],"lastContact":"2026-02-24","doNotAsk":false},{"name":"Steve Anderson","role":"Mastering Engineer","company":"Juniper Static","industry":"Music","city":"Bellingham","profession":"Audio Engineer","also":["Drummer"],"projects":[],"topics":[],"metAt":"Backline Social","knownBy":[2,0,0,0],"lastContact":"2026-04-07","doNotAsk":false},{"name":"Steve Gomez","role":"Software Engineer","company":"Harbor Kettle Labs","industry":"Software","city":"Vancouver","profession":"Software Engineer","also":[],"projects":[],"topics":["vinyl"],"metAt":"","knownBy":[0,0,3,0],"lastContact":"2026-10-01","doNotAsk":false},{"name":"Steve Russell","role":"Session Vocalist","company":"Slow Lantern Studios","industry":"Music","city":"Austin","profession":"Vocalist","also":["Video Editor","Producer"],"projects":[],"topics":["ceramics","photography"],"metAt":"Loading Dock Meetup","knownBy":[1,0,0,0],"lastContact":"2026-10-22","doNotAsk":false},{"name":"Steve Turner","role":"Store Manager","company":"Moonjar Goods","industry":"Retail","city":"Bellingham","profession":"Operations Manager","also":["Writer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Tina Gomez","role":"Session Drummer","company":"Juniper Static","industry":"Music","city":"Bellingham","profession":"Drummer","also":["Producer"],"projects":[],"topics":[],"metAt":"Low Tide Music Conference","knownBy":[4,0,0,0],"lastContact":"2026-01-22","doNotAsk":false},{"name":"Tina Green","role":"Merchandiser","company":"Moonjar Goods","industry":"Retail","city":"Everett","profession":"Marketer","also":[],"projects":[],"topics":["cycling","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Tina Miller","role":"Project Manager","company":"Ironwren Electric","industry":"Construction","city":"Los Angeles","profession":"Project Manager","also":[],"projects":[],"topics":["climbing","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Tina Perez","role":"Talent Buyer","company":"Gravel Road Presents","industry":"Live Events","city":"Spokane","profession":"Booking Agent","also":["Audio Engineer","Songwriter"],"projects":[],"topics":["board games"],"metAt":"Winter Arts Benefit","knownBy":[5,4,0,1],"lastContact":"2026-08-15","doNotAsk":false},{"name":"Tina Ramirez","role":"Mastering Engineer","company":"Ninefold Mastering","industry":"Music","city":"Bellingham","profession":"Audio Engineer","also":[],"projects":["Kitchen Table Podcast"],"topics":["cooking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Tina Rivera","role":"Professor","company":"Larkspur College","industry":"Education","city":"Portland","profession":"Teacher","also":[],"projects":[],"topics":["climbing"],"metAt":"Small Shop Summit","knownBy":[3,0,3,0],"lastContact":"2025-10-16","doNotAsk":false},{"name":"Tom Adams","role":"Session Vocalist","company":"Juniper Static","industry":"Music","city":"Austin","profession":"Vocalist","also":[],"projects":[],"topics":["climbing"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Tom Collins","role":"Talent Buyer","company":"Bramble Hall","industry":"Live Events","city":"Portland","profession":"Booking Agent","also":[],"projects":[],"topics":["poetry"],"metAt":"","knownBy":[0,0,0,5],"lastContact":"2026-04-13","doNotAsk":false},{"name":"Tom Rogers","role":"Staff Composer","company":"Moth Engine","industry":"Games","city":"Everett","profession":"Songwriter","also":["Drummer"],"projects":[],"topics":["cycling"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Tom Russell","role":"Product Manager","company":"Plainsong Data","industry":"Software","city":"Tacoma","profession":"Project Manager","also":["Audio Engineer"],"projects":[],"topics":["cycling","gardening"],"metAt":"Small Shop Summit","knownBy":[1,0,1,0],"lastContact":"2026-03-08","doNotAsk":false},{"name":"Tom Ward","role":"Professor","company":"Willow Bend School District","industry":"Education","city":"Portland","profession":"Teacher","also":["Video Editor"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,3,0],"lastContact":"2026-08-08","doNotAsk":false},{"name":"Tom York","role":"Store Manager","company":"Pine Street Vinyl","industry":"Retail","city":"Vancouver","profession":"Operations Manager","also":[],"projects":[],"topics":["film scores","vinyl"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Tyler Gomez","role":"Touring Guitarist","company":"Bramble Hall","industry":"Live Events","city":"Tacoma","profession":"Guitarist","also":["Audio Engineer","Producer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,3],"lastContact":"2026-03-29","doNotAsk":false},{"name":"Tyler Hill","role":"Production Manager","company":"Bramble Hall","industry":"Live Events","city":"Portland","profession":"Project Manager","also":["Producer","Guitarist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Victor Edwards","role":"Software Engineer","company":"Quietloop","industry":"Software","city":"Portland","profession":"Software Engineer","also":["Photographer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Victor Evans","role":"Grants Coordinator","company":"Larkspur College","industry":"Education","city":"Portland","profession":"Writer","also":["Drummer","Songwriter"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Victor Scott","role":"Store Manager","company":"Moonjar Goods","industry":"Retail","city":"Bellingham","profession":"Operations Manager","also":[],"projects":["The Long Weekend"],"topics":[],"metAt":"","knownBy":[0,0,3,0],"lastContact":"2026-05-05","doNotAsk":false},{"name":"Victor Thompson","role":"Production Manager","company":"Gravel Road Presents","industry":"Live Events","city":"Portland","profession":"Project Manager","also":["Audio Engineer"],"projects":[],"topics":["climbing","poetry"],"metAt":"Cedar Street Mixer","knownBy":[3,0,0,0],"lastContact":"2026-11-02","doNotAsk":false},{"name":"Will Anderson","role":"Mixing Engineer","company":"Ninefold Mastering","industry":"Music","city":"Portland","profession":"Audio Engineer","also":[],"projects":[],"topics":["board games"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Will Gray","role":"Music Supervisor","company":"Halfmoon Casting","industry":"Film and TV","city":"Portland","profession":"Music Supervisor","also":["Photographer"],"projects":["Harbor Lights Festival"],"topics":["cooking","cycling"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Will Nelson","role":"Beverage Director","company":"The Crooked Spoon","industry":"Hospitality","city":"Portland","profession":"Buyer","also":["Video Editor"],"projects":["Halfway House Tour"],"topics":["film scores"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Will Roberts","role":"Post Sound Mixer","company":"Tin Heron Pictures","industry":"Film and TV","city":"Seattle","profession":"Audio Engineer","also":["Photographer"],"projects":[],"topics":[],"metAt":"","knownBy":[0,1,0,0],"lastContact":"2025-12-20","doNotAsk":false},{"name":"Will Ward","role":"Data Analyst","company":"Quietloop","industry":"Software","city":"Seattle","profession":"Analyst","also":["Songwriter","Producer"],"projects":[],"topics":["board games","hiking"],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Zoe Hall","role":"Product Manager","company":"Ferryline Software","industry":"Software","city":"Vancouver","profession":"Project Manager","also":[],"projects":[],"topics":["chess","woodworking"],"metAt":"","knownBy":[0,0,2,0],"lastContact":"2026-09-27","doNotAsk":false},{"name":"Zoe Harris","role":"Merchandiser","company":"Pine Street Vinyl","industry":"Retail","city":"Everett","profession":"Marketer","also":["Pianist"],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false},{"name":"Zoe Price","role":"Program Director","company":"Open Door Arts","industry":"Education","city":"Seattle","profession":"Operations Manager","also":[],"projects":[],"topics":[],"metAt":"","knownBy":[0,0,0,0],"lastContact":"","doNotAsk":false}],"links":[[0,295,2],[0,80,5],[1,6,5],[1,243,2],[1,45,2],[1,166,2],[1,288,1],[2,43,3],[2,169,1],[2,15,2],[2,176,4],[2,245,4],[3,21,3],[3,44,3],[3,188,3],[3,225,3],[4,28,4],[4,30,3],[4,271,4],[4,163,2],[4,297,2],[5,96,3],[5,133,1],[5,227,2],[5,246,3],[6,197,4],[6,215,3],[6,26,3],[6,111,4],[7,37,5],[7,90,4],[7,63,2],[7,213,1],[8,131,1],[8,161,5],[8,92,3],[8,174,3],[9,76,3],[9,186,2],[9,256,4],[10,296,3],[10,241,2],[11,35,2],[11,185,3],[11,191,3],[12,38,2],[12,65,3],[13,151,2],[13,291,2],[13,189,5],[14,182,3],[14,208,2],[14,66,3],[15,29,4],[15,232,2],[15,278,2],[15,75,4],[15,113,3],[15,115,2],[16,48,4],[16,66,3],[16,137,2],[16,208,3],[16,255,4],[16,37,3],[16,122,5],[16,282,4],[17,36,2],[17,33,2],[17,98,5],[17,115,4],[18,62,4],[18,119,3],[18,198,4],[18,298,5],[18,231,3],[18,285,3],[19,148,4],[19,178,1],[20,167,5],[20,209,3],[20,248,3],[20,63,3],[21,171,2],[21,40,2],[22,54,4],[22,269,1],[22,61,3],[23,246,4],[23,201,1],[24,293,1],[24,32,2],[24,50,4],[24,80,2],[25,81,5],[25,293,4],[25,231,4],[25,281,2],[26,99,3],[26,126,4],[26,252,3],[26,203,5],[26,297,3],[27,99,3],[27,220,3],[27,230,1],[27,284,2],[27,132,3],[27,199,3],[28,123,3],[28,215,3],[28,288,4],[28,199,5],[29,115,4],[29,80,5],[29,282,3],[30,247,2],[31,127,3],[31,159,2],[31,236,2],[32,203,1],[32,226,4],[32,261,3],[32,228,4],[33,210,4],[33,181,3],[34,110,3],[34,140,2],[35,289,4],[35,238,3],[36,200,2],[37,48,5],[38,72,4],[39,93,1],[39,196,3],[39,159,2],[40,95,2],[40,145,4],[40,248,3],[40,252,4],[40,270,1],[40,181,3],[41,116,5],[41,208,3],[42,180,3],[42,272,4],[42,292,3],[43,69,3],[43,49,3],[43,138,2],[43,140,1],[43,169,3],[44,225,3],[44,91,3],[44,169,1],[44,190,3],[45,138,2],[45,169,1],[46,153,4],[46,243,3],[46,271,4],[47,230,3],[47,239,3],[48,205,4],[48,229,3],[48,278,3],[48,79,2],[48,112,4],[48,200,3],[49,247,4],[49,191,4],[49,227,2],[50,187,2],[50,206,4],[50,211,5],[50,261,4],[50,295,2],[51,213,2],[51,125,4],[51,209,4],[51,255,3],[51,267,3],[52,228,1],[53,149,3],[54,293,3],[55,128,3],[55,180,3],[55,227,2],[56,152,3],[56,155,3],[56,162,5],[57,108,2],[57,184,2],[57,186,2],[58,63,4],[58,107,4],[58,146,2],[58,148,4],[58,250,3],[58,252,3],[58,75,4],[58,117,3],[58,156,2],[58,254,4],[59,111,4],[60,277,1],[61,86,3],[61,110,2],[61,143,3],[61,169,1],[62,64,3],[62,224,2],[62,231,3],[62,250,2],[62,254,3],[63,81,3],[63,148,3],[63,182,1],[63,267,3],[63,254,4],[64,87,2],[64,158,3],[65,96,4],[65,200,4],[65,236,3],[65,155,4],[66,116,3],[66,151,3],[67,102,3],[67,229,4],[67,184,5],[67,222,5],[68,114,3],[68,127,2],[68,263,4],[68,278,5],[68,130,3],[68,188,3],[68,204,3],[69,103,4],[69,104,3],[69,120,4],[69,203,3],[70,109,2],[70,162,4],[70,232,2],[71,264,3],[71,275,2],[71,158,4],[72,109,4],[72,160,1],[73,103,3],[73,135,1],[73,134,5],[73,203,3],[74,129,5],[74,168,3],[74,207,1],[74,289,4],[75,117,5],[75,144,2],[75,232,2],[75,280,3],[75,286,2],[75,192,3],[75,252,3],[76,154,2],[76,286,3],[76,81,3],[76,109,2],[76,121,3],[76,184,4],[77,209,1],[77,90,4],[77,182,2],[78,102,1],[78,258,1],[79,113,1],[79,247,2],[79,252,5],[79,139,4],[79,210,4],[80,83,2],[80,228,3],[80,237,4],[81,106,2],[82,115,2],[82,147,1],[82,226,3],[82,200,2],[82,210,2],[83,89,1],[83,187,5],[83,216,3],[83,257,2],[84,161,5],[84,203,4],[84,135,2],[84,153,4],[85,123,3],[85,241,2],[85,178,4],[86,100,2],[86,138,1],[86,140,4],[86,259,3],[86,245,3],[87,146,3],[87,202,3],[87,224,4],[88,111,1],[88,232,2],[88,249,4],[88,274,1],[88,292,4],[89,268,1],[90,142,4],[90,187,2],[90,209,3],[90,255,4],[91,97,3],[91,189,2],[91,260,1],[91,289,4],[92,117,2],[92,161,5],[92,174,4],[93,130,2],[93,114,1],[93,233,3],[93,234,3],[94,147,3],[94,211,4],[94,220,4],[94,248,4],[95,117,4],[95,162,4],[95,272,3],[95,274,2],[96,200,3],[96,294,3],[97,259,3],[97,134,2],[98,179,2],[99,261,4],[99,257,3],[100,135,2],[100,169,2],[101,108,2],[101,208,3],[101,183,4],[101,235,3],[102,118,2],[102,187,2],[102,277,2],[105,127,5],[105,225,2],[105,234,2],[106,125,1],[106,287,3],[107,158,2],[107,214,2],[107,264,3],[108,136,3],[108,194,3],[110,190,4],[111,173,4],[111,215,3],[111,143,1],[111,278,3],[112,157,1],[112,170,2],[112,217,2],[112,260,2],[112,205,4],[113,248,4],[113,274,2],[114,188,3],[114,263,3],[115,205,5],[115,139,2],[115,298,4],[116,148,5],[117,232,2],[117,252,4],[117,272,3],[118,281,3],[119,202,1],[119,290,3],[120,289,4],[120,135,4],[120,217,1],[121,125,2],[121,177,1],[121,184,3],[121,229,1],[121,287,4],[122,162,5],[122,165,3],[122,137,3],[123,166,1],[125,252,3],[125,281,4],[125,291,1],[126,203,5],[126,252,3],[126,283,1],[126,172,2],[127,263,1],[128,175,2],[128,227,2],[128,239,3],[128,290,5],[128,163,4],[129,185,1],[129,191,3],[129,206,3],[129,212,3],[129,142,4],[131,160,2],[131,216,4],[131,194,3],[132,220,2],[133,155,2],[133,179,4],[134,176,4],[135,244,1],[136,256,3],[137,241,2],[137,265,2],[137,267,2],[138,259,2],[140,176,2],[141,182,3],[141,265,4],[142,223,4],[142,293,2],[143,227,4],[144,200,2],[144,226,1],[144,247,2],[145,179,3],[145,194,4],[145,205,4],[145,296,3],[147,180,2],[148,167,3],[148,182,3],[148,254,4],[148,184,2],[150,200,2],[150,208,4],[150,252,2],[150,232,3],[151,184,2],[151,283,2],[152,156,2],[152,162,4],[152,201,2],[152,294,3],[155,201,3],[156,193,5],[156,183,4],[156,294,5],[157,206,4],[157,212,4],[157,238,4],[157,284,3],[157,294,3],[157,170,4],[157,242,3],[157,253,4],[159,185,4],[159,196,4],[160,165,3],[160,246,4],[161,174,3],[161,251,2],[162,165,3],[163,290,3],[163,239,4],[164,204,3],[166,178,5],[166,213,4],[167,267,3],[167,242,4],[168,260,3],[169,251,3],[170,173,1],[170,206,5],[170,212,2],[170,294,3],[170,191,3],[171,173,3],[171,222,3],[172,283,2],[173,188,2],[173,276,2],[174,237,5],[176,259,4],[177,216,2],[177,200,4],[178,230,2],[178,271,4],[180,191,3],[181,248,3],[181,251,4],[183,227,5],[184,222,3],[184,229,4],[184,253,1],[186,268,2],[186,189,3],[187,223,3],[188,263,2],[189,291,2],[189,286,2],[192,210,3],[192,227,4],[193,222,2],[194,214,4],[194,216,5],[194,228,4],[194,205,3],[196,263,3],[197,230,5],[197,297,4],[198,202,4],[198,257,1],[199,230,3],[202,273,3],[203,252,4],[204,241,2],[205,227,3],[205,210,2],[206,279,1],[206,294,4],[206,299,4],[207,289,2],[208,265,4],[210,286,2],[212,242,4],[212,253,3],[213,265,2],[214,290,2],[214,224,4],[214,231,4],[217,238,5],[218,290,3],[219,246,3],[220,297,2],[222,229,4],[222,253,1],[222,256,4],[222,291,3],[224,273,1],[224,290,4],[224,231,3],[225,234,5],[226,292,2],[229,281,5],[231,253,2],[231,256,2],[233,234,4],[234,244,3],[235,256,4],[235,240,2],[235,258,4],[237,293,4],[239,290,3],[239,243,3],[241,288,2],[242,253,4],[242,260,1],[242,262,3],[242,284,3],[243,296,4],[247,292,4],[247,270,3],[250,275,1],[254,290,3],[262,279,3],[262,293,3],[262,268,5],[263,277,2],[263,278,4],[267,292,3],[268,293,3],[270,280,4],[271,297,3],[277,278,4],[277,281,4],[289,299,4]],"accounts":[{"company":"Halfmoon Casting","level":"High","good":[216],"holders":[0],"quietDays":28,"quiet":false,"backup":{"member":1,"target":293}},{"company":"Harbor Kettle Labs","level":"High","good":[271],"holders":[2],"quietDays":61,"quiet":false,"backup":{"member":2,"target":99}},{"company":"Northlight Staging","level":"High","good":[60],"holders":[3],"quietDays":66,"quiet":false,"backup":{"member":3,"target":229}},{"company":"Open Door Arts","level":"High","good":[11],"holders":[2],"quietDays":114,"quiet":false,"backup":{"member":2,"target":191}},{"company":"Quietloop","level":"High","good":[197],"holders":[2],"quietDays":3,"quiet":false,"backup":{"member":0,"target":220}},{"company":"Second Fret Guitars","level":"High","good":[202],"holders":[2],"quietDays":135,"quiet":false,"backup":{"member":2,"target":146}},{"company":"The Velvet Antler","level":"High","good":[240],"holders":[3],"quietDays":9,"quiet":false,"backup":{"member":0,"target":101}},{"company":"Fieldnote Media","level":"Medium","good":[61,110,251],"holders":[1,2,0],"quietDays":383,"quiet":true,"backup":{"member":0,"target":69}},{"company":"Juniper Static","level":"Medium","good":[128,205,249,274],"holders":[0],"quietDays":90,"quiet":false,"backup":{"member":0,"target":248}},{"company":"Longwick Post","level":"Medium","good":[50,53,268],"holders":[1],"quietDays":43,"quiet":false,"backup":{"member":1,"target":174}},{"company":"Moonjar Goods","level":"Medium","good":[224,290],"holders":[2],"quietDays":103,"quiet":false,"backup":{"member":2,"target":214}},{"company":"Oddfellow and Wren","level":"Medium","good":[134],"holders":[1,2],"quietDays":144,"quiet":false,"backup":{"member":1,"target":190}},{"company":"Plainsong Data","level":"Medium","good":[6,123,230],"holders":[2],"quietDays":16,"quiet":false,"backup":{"member":3,"target":178}},{"company":"Pocket Glacier Games","level":"Medium","good":[51,148,208],"holders":[1],"quietDays":106,"quiet":false,"backup":{"member":1,"target":265}},{"company":"Stacklight Systems","level":"Medium","good":[239],"holders":[2,0],"quietDays":88,"quiet":false,"backup":{"member":0,"target":163}},{"company":"Tin Heron Pictures","level":"Medium","good":[237],"holders":[1,0],"quietDays":53,"quiet":false,"backup":{"member":3,"target":187}},{"company":"Bramble Hall","level":"Low","good":[151,177,258,281,286],"holders":[3,0],"quietDays":156,"quiet":false,"backup":{"member":3,"target":125}},{"company":"Cedar and Plumb","level":"Low","good":[93,188],"holders":[1,3,0],"quietDays":31,"quiet":false,"backup":{"member":3,"target":127}},{"company":"Copperfinch Records","level":"Low","good":[40,144,226,227],"holders":[2,0],"quietDays":28,"quiet":false,"backup":{"member":0,"target":115}},{"company":"Ferryline Software","level":"Low","good":[1,166,215],"holders":[2,3],"quietDays":65,"quiet":false,"backup":{"member":2,"target":297}},{"company":"Foxglove Cider House","level":"Low","good":[23,193],"holders":[3,0],"quietDays":73,"quiet":false,"backup":{"member":0,"target":156}},{"company":"Gravel Road Presents","level":"Low","good":[118,121,277,291],"holders":[1,3,0],"quietDays":29,"quiet":false,"backup":{"member":3,"target":57}},{"company":"Ironwren Electric","level":"Low","good":[21,105,244],"holders":[2,3,0],"quietDays":70,"quiet":false,"backup":{"member":3,"target":234}},{"company":"Larkspur College","level":"Low","good":[112,157,207,242,279],"holders":[2,3,0],"quietDays":72,"quiet":false,"backup":{"member":2,"target":212}},{"company":"Low Orchard Publishing","level":"Low","good":[94,180,183,192],"holders":[2,0],"quietDays":76,"quiet":false,"backup":{"member":0,"target":179}},{"company":"Marrow and Pine","level":"Low","good":[5,152,219],"holders":[3,0],"quietDays":117,"quiet":false,"backup":{"member":0,"target":162}},{"company":"Moth Engine","level":"Low","good":[20,213,255,267],"holders":[1,0],"quietDays":61,"quiet":false,"backup":{"member":1,"target":90}},{"company":"Ninefold Mastering","level":"Low","good":[48,181],"holders":[1,0],"quietDays":45,"quiet":false,"backup":{"member":0,"target":278}},{"company":"Paper Tide Music","level":"Low","good":[30,33,111,147],"holders":[3,0],"quietDays":6,"quiet":false,"backup":{"member":0,"target":42}},{"company":"Pine Street Vinyl","level":"Low","good":[58,62,218,250,254],"holders":[2,3,0],"quietDays":44,"quiet":false,"backup":{"member":2,"target":87}},{"company":"Saltbox Films","level":"Low","good":[32,83,142,228],"holders":[1,3,0],"quietDays":35,"quiet":false,"backup":{"member":0,"target":194}},{"company":"Second Encore Productions","level":"Low","good":[25,81,231],"holders":[3,0],"quietDays":27,"quiet":false,"backup":{"member":2,"target":253}},{"company":"Slow Lantern Studios","level":"Low","good":[15,59,200],"holders":[2,0],"quietDays":23,"quiet":false,"backup":{"member":1,"target":150}},{"company":"Tall Mortar Builders","level":"Low","good":[130,171],"holders":[3,0],"quietDays":29,"quiet":false,"backup":{"member":3,"target":233}},{"company":"Tangerine Desk","level":"Low","good":[45,73,100,103],"holders":[1,0],"quietDays":14,"quiet":false,"backup":{"member":1,"target":140}},{"company":"The Crooked Spoon","level":"Low","good":[38,65,70,133,160],"holders":[3,0],"quietDays":10,"quiet":false,"backup":{"member":3,"target":155}},{"company":"Umbrella Pine Interactive","level":"Low","good":[37,141,167,182,209],"holders":[1,3],"quietDays":13,"quiet":false,"backup":{"member":1,"target":122}},{"company":"Willow Bend School District","level":"Low","good":[74,262,284],"holders":[2,0],"quietDays":105,"quiet":false,"backup":{"member":1,"target":129}}],"leads":[{"name":"","company":"Halfmoon Casting","found":false,"member":0,"target":216},{"name":"Derek Shah","company":"Ferryline Software","found":false,"member":2,"target":1},{"name":"Joan Castle","company":"Stacklight Systems","found":false,"member":0,"target":239},{"name":"Peter Stone","company":"Larkspur College","found":false,"member":3,"target":207},{"name":"","company":"Tall Mortar Builders","found":false,"member":3,"target":171},{"name":"Beth Lane","company":"Pocket Glacier Games","found":false,"member":1,"target":51},{"name":"Carl Whitman","company":"Harbor Kettle Labs","found":false,"member":2,"target":271},{"name":"Holly Hayes","company":"Oddfellow and Wren","found":true,"member":1,"target":134},{"name":"David Ward","company":"Moth Engine","found":true,"member":1,"target":90},{"name":"Nell Page","company":"Bright Ladder Agency","found":false,"member":2,"target":86},{"name":"Harry Pike","company":"Bluebird Freight","found":false,"member":null,"target":null},{"name":"","company":"Redwood and Rye","found":false,"member":null,"target":null}]}</script>
+<script>
+// Finds routes in the browser, the same way graph.py does. The tests compare the two.
+// People are numbers (their position in data.people). The person asking is either a
+// member of the team ({ member: 0 }) or anyone else in the network ({ person: 12 }).
+const Routes = (() => {
+  function network(data, from) {
+    const start = from.person ?? data.people.length;
+    const near = Array.from({ length: data.people.length + 1 }, () => []);
+    const connect = (a, b, strength) => {
+      const chance = data.odds[strength - 1];
+      const value = a === start || b === start ? chance : chance * data.favorCost;
+      near[a].push({ to: b, strength, value });
+      near[b].push({ to: a, strength, value });
+    };
+    for (const [a, b, strength] of data.links) connect(a, b, strength);
+    if (from.member !== undefined) {
+      data.people.forEach((person, i) => {
+        if (person.knownBy[from.member]) connect(start, i, person.knownBy[from.member]);
+      });
+    }
+    return { start, near, data };
+  }
+
+  // Dijkstra's algorithm. Returns the previous person on the best route to everyone.
+  function explore(net, cost, canPassThrough) {
+    const size = net.near.length;
+    const total = new Array(size).fill(Infinity);
+    const previous = new Array(size).fill(-1);
+    const done = new Array(size).fill(false);
+    total[net.start] = 0;
+    for (;;) {
+      let next = -1;
+      for (let i = 0; i < size; i++) {
+        if (!done[i] && total[i] < Infinity && (next < 0 || total[i] < total[next])) next = i;
+      }
+      if (next < 0) return previous;
+      done[next] = true;
+      if (next !== net.start && !canPassThrough(next)) continue;
+      for (const edge of net.near[next]) {
+        const sum = total[next] + cost(edge);
+        if (sum < total[edge.to]) {
+          total[edge.to] = sum;
+          previous[edge.to] = next;
+        }
+      }
+    }
+  }
+
+  function follow(net, previous, target) {
+    if (target !== net.start && previous[target] < 0) return null;
+    const people = [target];
+    while (people[0] !== net.start) people.unshift(previous[people[0]]);
+    const strengths = [];
+    let score = 1;
+    for (let i = 1; i < people.length; i++) {
+      const edge = net.near[people[i - 1]].find((e) => e.to === people[i]);
+      strengths.push(edge.strength);
+      score *= edge.value;
+    }
+    return { people, strengths, score, steps: strengths.length };
+  }
+
+  // The best route to everyone, skipping people who should not be asked.
+  function best(net) {
+    const askable = (i) => !net.data.people[i].doNotAsk;
+    const previous = explore(net, (edge) => -Math.log(edge.value), askable);
+    return (target) => follow(net, previous, target);
+  }
+
+  // The fewest steps to everyone. Between equally short chains, the stronger one wins.
+  function shortest(net) {
+    const previous = explore(net, (edge) => 1000 - Math.log(edge.value), () => true);
+    return (target) => follow(net, previous, target);
+  }
+
+  return { network, best, shortest };
+})();
+if (typeof module !== "undefined") module.exports = Routes;
+
+</script>
+<script>
+// What to bring up when asking for an introduction, and a draft of each email. This says
+// the same things as talk.py and emails.py. The tests compare them word for word.
+const Talk = (() => {
+  const MOST = 4;
+  const QUIET_DAYS = 180;
+  const ROLE = /(er|or|ist|ian|yst|ant|gent|dent|tect|man)$/;
+  const ROLE_WORDS = ["artist", "chef", "clerk", "coach", "cook", "dj", "mc", "nurse", "pilot"];
+  const MONTHS = "January February March April May June July August September October November December".split(" ");
+
+  const lowered = (list) => list.map((value) => value.toLowerCase());
+  const shared = (one, two) => one.filter((value) => lowered(two).includes(value.toLowerCase()));
+  const others = (mine, theirs) => theirs.filter((value) => !lowered(mine).includes(value.toLowerCase()));
+  const does = (person) => [person.profession, ...person.also].filter(Boolean);
+  const join = (words) => (words.length < 3 ? words.join(" and ") : `${words.slice(0, -1).join(", ")}, and ${words.at(-1)}`);
+
+  // A first name, unless the other person has the same one.
+  function short(name, other = "") {
+    const first = name.split(/\s+/)[0];
+    return other && first === other.split(/\s+/)[0] ? name : first;
+  }
+
+  // Words that name a person, such as "Guitarist", as opposed to a thing, like "Photography".
+  function isRole(text) {
+    const word = text.split(/\s+/).at(-1).toLowerCase();
+    return ROLE_WORDS.includes(word) || ROLE.test(word);
+  }
+  const initials = (word) => word === word.toUpperCase() && word !== word.toLowerCase();
+  const lower = (text) => text.split(/\s+/).map((word) => (initials(word) ? word : word.toLowerCase())).join(" ");
+  function plural(text) {
+    const word = lower(text);
+    if (word.endsWith("man")) return `${word.slice(0, -3)}men`;
+    return word + (/(s|x|ch|sh)$/.test(word) ? "es" : "s");
+  }
+  const article = (text) => `${"aeiou".includes(lower(text)[0]) ? "an" : "a"} ${lower(text)}`;
+
+  function history(data, asker, person) {
+    const points = [];
+    if (quiet(data, person)) {
+      const [year, month] = person.lastContact.split("-").map(Number);
+      points.push(`Last talked in ${MONTHS[month - 1]} ${year}, so catch up first.`);
+    }
+    if (asker.name === data.team[0] && person.metAt) points.push(`You met at ${person.metAt}.`);
+    return points;
+  }
+
+  function common(one, two) {
+    const pair = `${short(one.name, two.name)} and ${short(two.name, one.name)}`;
+    const points = [];
+    const both = shared(does(one), does(two));
+    const roles = both.filter(isRole).map(plural);
+    const things = both.filter((name) => !isRole(name)).map(lower);
+    if (roles.length) points.push(`${pair} are both ${join(roles)}.`);
+    if (things.length) points.push(`${pair} both do ${join(things)}.`);
+    const topics = shared(one.topics, two.topics);
+    if (topics.length) points.push(`${pair} are both into ${join(topics)}.`);
+    if (one.city && one.city.toLowerCase() === two.city.toLowerCase()) points.push(`${pair} are both in ${two.city}.`);
+    return points;
+  }
+
+  function link(first, following) {
+    const projects = shared(first.projects, following.projects);
+    if (projects.length) {
+      return [`${short(first.name, following.name)} worked with ${short(following.name, first.name)} on ${join(projects)}.`];
+    }
+    return common(first, following).slice(0, 1);
+  }
+
+  // Up to two other people they both know, closest first.
+  function bothKnow(net, target, introducer) {
+    const skip = [net.start, target, introducer];
+    const theirs = new Map(net.near[target].map((edge) => [edge.to, edge.strength]));
+    return net.near[net.start]
+      .filter((edge) => theirs.has(edge.to) && !skip.includes(edge.to) && !net.data.people[edge.to].doNotAsk)
+      .sort((a, b) => b.strength - a.strength || theirs.get(b.to) - theirs.get(a.to) || a.to - b.to)
+      .slice(0, 2)
+      .map((edge) => net.data.people[edge.to].name);
+  }
+
+  function mutual(net, asker, route) {
+    const target = route.people.at(-1);
+    const names = bothKnow(net, target, route.people.at(-2));
+    const name = net.data.people[target].name;
+    return names.length ? [`${short(asker.name, name)} and ${short(name, asker.name)} both know ${join(names)}.`] : [];
+  }
+
+  function about(asker, person) {
+    const name = short(person.name);
+    const points = [];
+    const topics = others(asker.topics, person.topics);
+    if (topics.length) points.push(`${name} is into ${join(topics)}.`);
+    const also = others(does(asker), person.also);
+    if (also.length && also.every(isRole)) points.push(`On the side, ${name} is ${join(also.map(article))}.`);
+    else if (also.length) points.push(`On the side: ${join(also.map(lower))}.`);
+    if (person.projects.length) points.push(`${name} worked on ${join(person.projects.slice(0, 2))}.`);
+    return points;
+  }
+
+  // One entry for the first person to ask, if there is one, then one for the person wanted.
+  function points(net, route, asker) {
+    const { data } = net;
+    const target = data.people[route.people.at(-1)];
+    const talks = [];
+    if (route.steps > 1) {
+      const [first, following] = route.people.slice(1, 3).map((i) => data.people[i]);
+      const say = [...history(data, asker, first), ...common(asker, first), ...link(first, following)];
+      talks.push({ person: first.name, asking: true, points: say.slice(0, MOST) });
+    }
+    const before = route.steps > 1 ? [] : history(data, asker, target);
+    const say = [...before, ...common(asker, target), ...mutual(net, asker, route), ...about(asker, target)];
+    talks.push({ person: target.name, asking: false, points: say.slice(0, MOST) });
+    return talks;
+  }
+
+  function quiet(data, person) {
+    return person.lastContact && (Date.parse(data.today) - Date.parse(person.lastContact)) / 86400000 > QUIET_DAYS;
+  }
+
+  function catchUp(data, asker, person, rating) {
+    if (asker.name === data.team[0] && rating <= 2 && person.metAt) {
+      return `We met at ${person.metAt}, and I hope you've been doing well.`;
+    }
+    return quiet(data, person) ? "It's been a while, and I hope you've been doing well." : "I hope you're doing well.";
+  }
+
+  // One thing to break the ice with somebody new.
+  function inCommon(asker, person, names) {
+    const [both] = shared(does(asker), does(person));
+    if (both) return isRole(both) ? `I hear you're ${article(both)} too.` : `I hear you do ${lower(both)} too.`;
+    const topics = shared(asker.topics, person.topics);
+    if (topics.length) return `I hear you're into ${join(topics)}, and so am I.`;
+    if (names.length) return `I think we both know ${join(names)}.`;
+    return person.topics.length ? `I hear you're into ${join(person.topics)}.` : "";
+  }
+
+  function jobOf(person) {
+    if (person.role && person.company) return ` (${person.role} at ${person.company})`;
+    return person.role || person.company ? ` (${person.role || person.company})` : "";
+  }
+
+  function introduce(person, following, target, goal, met) {
+    const favor = `Would you be open to ${met ? "putting us back in touch" : "introducing us"}?`;
+    const projects = shared(person.projects, following.projects);
+    const how = projects.length ? ` from ${join(projects)}` : "";
+    const who = `${target.name}${jobOf(target)}${goal ? ` about ${goal}` : ""}`;
+    const ask = following === target
+      ? `I'm hoping to talk with ${who}. I think you two know each other${how}. ${favor}`
+      : `I'm trying to get in touch with ${who}, and I think ${following.name} could help. I believe you two know each other${how}. ${favor}`;
+    return [ask, "No pressure if it's not a good time. If it is, feel free to forward this along."];
+  }
+
+  function meet(person, goal) {
+    const wish = goal ? `talk with you about ${goal}` : `hear more about what you're doing${person.company ? ` at ${person.company}` : ""}`;
+    return [`I'd like to ${wish}. Do you have 20 minutes for a call in the next week or two?`];
+  }
+
+  // One email per step, in the order they would go out.
+  function emails(net, route, asker, goal = "") {
+    const { data } = net;
+    const wanted = goal.trim().replace(/\.+$/, "");
+    const chain = route.people.slice(1).map((i) => data.people[i]);
+    const target = chain.at(-1);
+    const met = (n) => net.near[net.start].some((edge) => edge.to === route.people[n]);
+    return chain.map((person, n) => {
+      const introducer = n ? short(chain[n - 1].name, person.name) : "";
+      const opening = n
+        ? `Thanks for letting ${introducer} ${met(n + 1) ? "put us back in touch" : "introduce us"}. ${inCommon(asker, person, bothKnow(net, route.people[n + 1], route.people[n]))}`.trim()
+        : catchUp(data, asker, person, route.strengths[0]);
+      const last = person === target;
+      const subject = !last ? `Introduction to ${chain[n + 1].name}?` : n ? `${introducer}'s introduction` : "Do you have a few minutes?";
+      const request = last ? meet(person, wanted) : introduce(person, chain[n + 1], target, wanted, met(n + 2));
+      const from = asker.name === data.team[0] ? "[Your name]" : asker.name;
+      return { to: person.name, subject, body: [`Hi ${short(person.name)},`, opening, ...request, `Thanks,\n${from}`].join("\n\n") };
+    });
+  }
+
+  return { points, emails, article };
+})();
+if (typeof module !== "undefined") module.exports = Talk;
+
+</script>
+<script>
+{
+  const data = JSON.parse(document.getElementById("data").textContent);
+  const people = data.people;
+  const START = people.length; // the drawing position of whoever is asking
+  const $ = (id) => document.getElementById(id);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Build page elements without ever treating a name as HTML.
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+      else if (key in node && !key.includes("-")) node[key] = value;
+      else node.setAttribute(key, value);
+    }
+    node.append(...children.flat().filter((child) => child !== null && child !== undefined));
+    return node;
+  }
+
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const job = (p) => [p.role, p.company].filter(Boolean).join(", ");
+  const does = (p) => [p.profession, ...p.also].filter(Boolean);
+  const alsoText = (p) => (p.also.length ? `On the side: ${p.also.join(", ")}` : "");
+
+  const first = (name) => name.split(" ")[0];
+  // The team lists you first, under the name "You", which needs its own grammar.
+  const isYou = (name) => name === data.team[0];
+  const you = (name) => (isYou(name) ? "you" : name);
+  const verb = (name, plain) => (isYou(name) ? plain : `${plain}s`);
+
+  function chance(score) {
+    const [, count, words] = data.chances.find(([lowest]) => score >= lowest);
+    return { count, words: words[0].toUpperCase() + words.slice(1) };
+  }
+  function stars(score) {
+    const { count, words } = chance(score);
+    return el("span", { className: "stars", role: "img", "aria-label": `${count} of 5 stars, ${words}` },
+      "★".repeat(count), el("span", {}, "★".repeat(5 - count)));
+  }
+  const between = (steps) => (steps === 1 ? "Already met" : `${plural(steps - 1, "introduction")} away`);
+  const percent = (value) => `${Math.round(value * 100)}%`;
+
+  // ---------- State ----------
+
+  const state = {
+    tab: "routes",
+    arrange: "steps",
+    from: { member: 0 },
+    to: null,
+    shortest: false,
+    crafts: [],
+    allCrafts: false,
+    member: 0,
+    risk: "High",
+    account: null,
+    lead: null,
+    teamBy: "person",
+    group: null,
+    example: null,
+    about: "",
+    drafting: false,
+  };
+  let net, best, shortest;
+
+  function setFrom(from) {
+    state.from = from;
+    net = Routes.network(data, from);
+    best = Routes.best(net);
+    shortest = Routes.shortest(net);
+  }
+  const startIndex = () => state.from.person ?? START;
+  const nameOf = (i) => (i === START ? data.team[state.from.member] : people[i].name);
+  const askerProfile = () => (state.from.member === undefined ? people[state.from.person] : data.profiles[state.from.member]);
+  const memberNets = data.team.map((_, member) => Routes.network(data, { member }));
+  const memberRoutes = memberNets.map((network) => Routes.best(network));
+
+  // ---------- Where everyone goes on the map ----------
+
+  const GAP = 15;
+  const spot = Array.from({ length: START + 1 }, () => ({ x: 0, y: 0, fromX: 0, fromY: 0, toX: 0, toY: 0 }));
+  let labels = []; // group names, with the place they point to
+  let rings = [];
+  let moveStart = 0;
+  let camera = { x: 0, y: 0, k: 1 };
+  let cameraFrom = null;
+  let cameraTo = null;
+  let fitted = true;
+
+  const canvas = $("canvas");
+  const pen = canvas.getContext("2d");
+  let width = 1;
+  let height = 1;
+
+  const groupers = {
+    industry: (p) => p.industry || "No industry",
+    profession: (p) => p.profession || "No profession",
+    city: (p) => p.city || "No city",
+    company: (p) => p.company || "No company",
+    knownBy: (p) => {
+      const who = data.team.filter((_, m) => p.knownBy[m]);
+      return who.length === 0 ? "Nobody yet" : who.length === 1 ? `Only ${you(who[0])}` : "Two or more of us";
+    },
+  };
+
+  function arrange(animate = true) {
+    labels = [];
+    rings = [];
+    $("caption").textContent =
+      state.arrange === "steps"
+        ? `Every dot is a person. The farther out they are, the more introductions it'd take ${you(nameOf(startIndex()))} to meet them.`
+        : "Every dot is a person, and a line means two people know each other.";
+    if (state.arrange === "steps") placeRings();
+    else placeGroups(groupers[state.arrange]);
+    const now = performance.now();
+    for (const s of spot) {
+      s.fromX = s.x;
+      s.fromY = s.y;
+    }
+    moveStart = animate && !calm ? now : -1e9;
+    fit(animate);
+  }
+
+  function stretch() {
+    const ratio = Math.min(1.7, Math.max(0.7, width / height));
+    return { sx: Math.sqrt(ratio), sy: 1 / Math.sqrt(ratio) };
+  }
+
+  // One ring per step. People sit near whoever leads to them, which keeps lines short.
+  function placeRings() {
+    const { sx, sy } = stretch();
+    const start = startIndex();
+    const byStep = new Map();
+    const parent = new Map();
+    const outside = [];
+    people.forEach((_, i) => {
+      if (i === start) return;
+      const route = shortest(i);
+      if (!route) return outside.push(i);
+      parent.set(i, route.people[route.people.length - 2]);
+      if (!byStep.has(route.steps)) byStep.set(route.steps, []);
+      byStep.get(route.steps).push(i);
+    });
+    const angle = new Map([[start, 0]]);
+    put(start, 0, 0);
+    if (start !== START) put(START, 0, 0);
+    let radius = 58;
+    const place = (list, label) => {
+      const rows = Math.max(1, Math.ceil((list.length * GAP) / (2 * Math.PI * (radius + GAP))));
+      list.forEach((i, position) => {
+        const a = (2 * Math.PI * position) / list.length - Math.PI / 2;
+        const r = radius + (position % rows) * GAP;
+        angle.set(i, a);
+        put(i, Math.cos(a) * r * sx, Math.sin(a) * r * sy);
+      });
+      const outer = radius + (rows - 1) * GAP + 15;
+      rings.push({ rx: outer * sx, ry: outer * sy });
+      labels.push({ text: label, x: 0, y: -outer * sy, ring: true });
+      radius = outer + 24;
+    };
+    for (const step of [...byStep.keys()].sort((a, b) => a - b)) {
+      const list = byStep.get(step);
+      list.sort((a, b) =>
+        step === 1
+          ? people[a].industry.localeCompare(people[b].industry) || a - b
+          : angle.get(parent.get(a)) - angle.get(parent.get(b)) || a - b,
+      );
+      place(list, `${between(step)} (${list.length})`);
+    }
+    if (outside.length) place(outside, `No connection yet (${outside.length})`);
+  }
+
+  // One cluster per group, biggest in the middle, packed without overlapping.
+  function placeGroups(groupOf) {
+    const { sx, sy } = stretch();
+    const groups = new Map();
+    people.forEach((p, i) => {
+      const key = groupOf(p);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(i);
+    });
+    const discs = [{ text: "", members: [], r: 22, x: 0, y: 0 }];
+    const ordered = [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+    for (const [text, members] of ordered) {
+      const r = GAP * 0.62 * Math.sqrt(members.length) + 20;
+      const disc = { text, members, r, x: 0, y: 0 };
+      let bestSpot = null;
+      for (const other of discs) {
+        for (let turn = 0; turn < 48; turn++) {
+          const a = (turn / 48) * 2 * Math.PI;
+          const x = other.x + Math.cos(a) * (other.r + r + 1);
+          const y = other.y + Math.sin(a) * (other.r + r + 1);
+          const far = Math.hypot(x / sx, y / sy);
+          if (bestSpot && far >= bestSpot.far) continue;
+          if (discs.every((d) => Math.hypot(d.x - x, d.y - y) >= d.r + r)) bestSpot = { x, y, far };
+        }
+      }
+      disc.x = bestSpot.x;
+      disc.y = bestSpot.y;
+      discs.push(disc);
+    }
+    put(START, 0, 0);
+    for (const disc of discs) {
+      // People the asker knows best sit in the middle of each cluster.
+      const closeness = (i) => (state.from.member === undefined ? 0 : people[i].knownBy[state.from.member]);
+      disc.members.sort((a, b) => closeness(b) - closeness(a) || a - b);
+      disc.members.forEach((i, position) => {
+        const r = GAP * 0.58 * Math.sqrt(position + 0.4);
+        const a = position * 2.399963; // the golden angle spreads points evenly
+        put(i, disc.x + Math.cos(a) * r, disc.y + Math.sin(a) * r + 5);
+      });
+      if (disc.text) {
+        const text = `${disc.text} (${disc.members.length})`;
+        labels.push({ text, x: disc.x, y: disc.y - disc.r + 14, members: disc.members });
+      }
+    }
+  }
+
+  function put(i, x, y) {
+    spot[i].toX = x;
+    spot[i].toY = y;
+  }
+
+  // ---------- Camera ----------
+
+  function fit(animate = true, only = null) {
+    const shown = only ?? spot.map((_, i) => i).filter((i) => i !== START || state.from.person === undefined);
+    const xs = shown.map((i) => spot[i].toX);
+    const ys = shown.map((i) => spot[i].toY);
+    const small = width < 600;
+    const clusters = state.arrange !== "steps";
+    const pad = { top: small ? 70 : 80, bottom: small ? 60 : clusters ? 76 : 30, side: small ? 14 : 44 };
+    const x0 = Math.min(...xs) - 8;
+    const x1 = Math.max(...xs) + 8;
+    const y0 = Math.min(...ys, ...(only ? [] : labels.map((label) => label.y))) - 8;
+    const y1 = Math.max(...ys) + 8;
+    const k = Math.min((width - 2 * pad.side) / (x1 - x0), (height - pad.top - pad.bottom) / (y1 - y0), 2.2);
+    const target = {
+      k: Math.max(k, 0.2),
+      x: (x0 + x1) / 2,
+      y: (y0 + y1) / 2 - (pad.top - pad.bottom) / 2 / Math.max(k, 0.2),
+    };
+    fitted = only === null;
+    cameraFrom = { ...camera };
+    cameraTo = target;
+    if (!animate || calm) {
+      camera = target;
+      cameraTo = null;
+    }
+    cameraStart = performance.now();
+    wake();
+  }
+  let cameraStart = 0;
+
+  const toScreen = (x, y) => [(x - camera.x) * camera.k + width / 2, (y - camera.y) * camera.k + height / 2];
+  const toWorld = (sx, sy) => [(sx - width / 2) / camera.k + camera.x, (sy - height / 2) / camera.k + camera.y];
+
+  function zoomAt(sx, sy, factor) {
+    const [wx, wy] = toWorld(sx, sy);
+    camera.k = Math.min(6, Math.max(0.15, camera.k * factor));
+    camera.x = wx - (sx - width / 2) / camera.k;
+    camera.y = wy - (sy - height / 2) / camera.k;
+    cameraTo = null;
+    fitted = false;
+    wake();
+  }
+
+  // ---------- What to highlight ----------
+
+  // Each view decides who is filled, ringed or plain, and which route to draw.
+  let mark = { filled: new Set(), ring: new Set(), light: new Set(), route: null, dim: false };
+  let routeStart = 0;
+
+  function setMark(next) {
+    const old = mark.route ? mark.route.join() : "";
+    mark = { filled: new Set(), ring: new Set(), light: new Set(), route: null, dim: false, ...next };
+    if ((mark.route ? mark.route.join() : "") !== old) routeStart = performance.now() + (calm ? -1e9 : 250);
+    wake();
+  }
+
+  function legend(...items) {
+    $("legend").replaceChildren(...items.map(([kind, text]) => el("span", {}, el("i", { className: kind }), text)));
+  }
+
+  // ---------- Drawing ----------
+
+  let frame = 0;
+  function wake() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+  function draw(now) {
+    frame = 0;
+    let busy = false;
+    const moved = Math.min(1, Math.max(0, (now - moveStart) / 800));
+    if (moved < 1) busy = true;
+    for (const s of spot) {
+      s.x = s.fromX + (s.toX - s.fromX) * ease(moved);
+      s.y = s.fromY + (s.toY - s.fromY) * ease(moved);
+    }
+    if (cameraTo) {
+      const t = Math.min(1, Math.max(0, (now - cameraStart) / 800));
+      for (const key of ["x", "y", "k"]) camera[key] = cameraFrom[key] + (cameraTo[key] - cameraFrom[key]) * ease(t);
+      if (t < 1) busy = true;
+      else cameraTo = null;
+    }
+
+    const ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    pen.clearRect(0, 0, width, height);
+    const at = spot.map((s) => toScreen(s.x, s.y));
+    const size = Math.max(0.55, Math.min(1.5, camera.k));
+
+    // Rings behind everything, once people have arrived.
+    pen.globalAlpha = moved;
+    pen.strokeStyle = "#2c2c33";
+    pen.lineWidth = 1;
+    const [cx, cy] = toScreen(0, 0);
+    for (const ring of rings) {
+      pen.beginPath();
+      pen.ellipse(cx, cy, ring.rx * camera.k, ring.ry * camera.k, 0, 0, 2 * Math.PI);
+      pen.stroke();
+    }
+
+    // Every relationship, faint.
+    pen.globalAlpha = mark.dim ? 0.07 : 0.13;
+    pen.strokeStyle = "#ffffff";
+    pen.lineWidth = 0.8;
+    pen.beginPath();
+    for (const [a, b] of data.links) {
+      pen.moveTo(...at[a]);
+      pen.lineTo(...at[b]);
+    }
+    if (state.from.member !== undefined) {
+      people.forEach((p, i) => {
+        if (!p.knownBy[state.from.member]) return;
+        pen.moveTo(...at[START]);
+        pen.lineTo(...at[i]);
+      });
+    }
+    pen.stroke();
+
+    // The route draws itself from the person asking to the person they want.
+    const onRoute = new Set(mark.route ?? []);
+    if (mark.route) {
+      const legs = mark.route.length - 1;
+      const reached = Math.min(legs, Math.max(0, ((now - routeStart) / 380)));
+      if (reached < legs) busy = true;
+      pen.globalAlpha = 1;
+      pen.strokeStyle = "#a476ff";
+      pen.lineWidth = 3.5;
+      pen.lineCap = "round";
+      pen.lineJoin = "round";
+      pen.beginPath();
+      pen.moveTo(...at[mark.route[0]]);
+      for (let leg = 0; leg < legs && leg < reached; leg++) {
+        const [x0, y0] = at[mark.route[leg]];
+        const [x1, y1] = at[mark.route[leg + 1]];
+        const part = Math.min(1, reached - leg);
+        pen.lineTo(x0 + (x1 - x0) * part, y0 + (y1 - y0) * part);
+      }
+      pen.stroke();
+    }
+
+    // People.
+    const dot = (i, r) => {
+      pen.beginPath();
+      pen.arc(at[i][0], at[i][1], r, 0, 2 * Math.PI);
+    };
+    const active = (i) => onRoute.has(i) || mark.filled.has(i) || mark.ring.has(i);
+    for (let i = 0; i < START; i++) {
+      if (active(i)) continue;
+      const light = mark.light.has(i);
+      pen.globalAlpha = mark.dim ? (light ? 0.5 : 0.35) : 1;
+      pen.fillStyle = light ? "#dcdce4" : "#62626d";
+      dot(i, (light ? 4.4 : 3.8) * size);
+      pen.fill();
+    }
+    pen.globalAlpha = 1;
+    for (let i = 0; i < START; i++) {
+      if (!active(i)) continue;
+      const main = onRoute.has(i) || mark.filled.has(i);
+      const r = (onRoute.has(i) ? 7.5 : 5.6) * Math.max(size, 0.8);
+      dot(i, r);
+      pen.fillStyle = main ? "#a476ff" : "#101010";
+      pen.fill();
+      if (!main) {
+        pen.strokeStyle = "#a476ff";
+        pen.lineWidth = 2.2;
+        pen.stroke();
+      } else if (onRoute.has(i)) {
+        pen.strokeStyle = "#101010";
+        pen.lineWidth = 2;
+        pen.stroke();
+      }
+    }
+    if (state.from.person === undefined) {
+      dot(START, 9 * Math.max(size, 0.8));
+      pen.fillStyle = "#ffffff";
+      pen.fill();
+      pen.strokeStyle = "#a476ff";
+      pen.lineWidth = 3;
+      pen.stroke();
+    }
+    if (hovered !== null && spot[hovered]) {
+      dot(hovered, 9 * Math.max(size, 0.8));
+      pen.strokeStyle = "#ffffff";
+      pen.lineWidth = 2;
+      pen.stroke();
+    }
+
+    drawLabels(at, onRoute, moved);
+    if (busy) wake();
+  }
+
+  // Names go on in order of importance. One that would cover another is left out.
+  function drawLabels(at, onRoute, moved) {
+    const taken = [];
+    const free = (box) => taken.every((t) => box.x1 < t.x0 || box.x0 > t.x1 || box.y1 < t.y0 || box.y0 > t.y1);
+    const write = (text, x, y, align, color) => {
+      pen.textAlign = align;
+      pen.textBaseline = "middle";
+      pen.lineJoin = "round";
+      pen.strokeStyle = "#101010";
+      pen.lineWidth = 5;
+      pen.strokeText(text, x, y);
+      pen.fillStyle = color;
+      pen.fillText(text, x, y);
+    };
+    const family = getComputedStyle(document.body).fontFamily;
+    const name = (i, must) => {
+      const text = nameOf(i);
+      const w = pen.measureText(text).width;
+      const [x, y] = at[i];
+      const gap = i === START ? 19 : 13;
+      const spots = [
+        ["left", x + gap, y, x + gap], ["right", x - gap, y, x - gap - w],
+        ["center", x, y - 19, x - w / 2], ["center", x, y + 19, x - w / 2],
+        ["left", x + 11, y - 15, x + 11], ["right", x - 11, y + 15, x - 11 - w],
+      ].map(([align, tx, ty, x0]) => ({ align, tx, ty, box: { x0: x0 - 3, x1: x0 + w + 3, y0: ty - 9, y1: ty + 9 } }));
+      const inside = (s) => s.box.x0 > 2 && s.box.x1 < width - 2;
+      const choice = spots.find((s) => inside(s) && free(s.box)) ?? (must ? spots.find(inside) ?? spots[2] : null);
+      if (!choice) return;
+      taken.push(choice.box);
+      write(text, choice.tx, choice.ty, choice.align, "#ffffff");
+    };
+
+    pen.globalAlpha = 1;
+    pen.font = `600 14px ${family}`;
+    for (const i of onRoute) taken.push({ x0: at[i][0] - 8, x1: at[i][0] + 8, y0: at[i][1] - 8, y1: at[i][1] + 8 });
+    for (const i of mark.route ?? []) name(i, true);
+    if (state.from.person === undefined && !onRoute.has(START)) name(START, true);
+    if (hovered !== null && !onRoute.has(hovered) && hovered !== START) name(hovered, true);
+
+    pen.globalAlpha = moved;
+    pen.font = `500 13px ${family}`;
+    const lit = (label) => Number(label.members?.some((i) => mark.filled.has(i) || mark.ring.has(i)) ?? false);
+    for (const label of mark.dim ? [...labels].sort((a, b) => lit(b) - lit(a)) : labels) {
+      const [x, y] = toScreen(label.x, label.y);
+      const w = pen.measureText(label.text).width;
+      const box = { x0: x - w / 2 - 4, x1: x + w / 2 + 4, y0: y - 9, y1: y + 9 };
+      if (box.x0 < 0 || box.x1 > width || !free(box)) continue;
+      taken.push(box);
+      write(label.text, x, y, "center", "#c9c9d3");
+    }
+
+    // With room to spare, name the highlighted people too.
+    const highlighted = new Set([...mark.filled, ...mark.ring]);
+    if (camera.k > (highlighted.size > 20 ? 2.4 : 1.2) && moved === 1) {
+      pen.globalAlpha = 1;
+      pen.font = `500 13px ${family}`;
+      for (const i of highlighted) {
+        const [x, y] = at[i];
+        if (!onRoute.has(i) && x > 0 && x < width && y > 0 && y < height) name(i, false);
+      }
+    }
+  }
+
+  // ---------- Touch and mouse ----------
+
+  let hovered = null;
+  const pointers = new Map();
+  let travelled = 0;
+  let pinch = 0;
+
+  function nearest(sx, sy, reach) {
+    let found = null;
+    let limit = reach;
+    for (let i = 0; i < START; i++) {
+      const [x, y] = toScreen(spot[i].x, spot[i].y);
+      const far = Math.hypot(x - sx, y - sy);
+      if (far < limit) {
+        limit = far;
+        found = i;
+      }
+    }
+    return found;
+  }
+
+  const where = (event) => {
+    const box = canvas.getBoundingClientRect();
+    return [event.clientX - box.left, event.clientY - box.top];
+  };
+
+  canvas.addEventListener("pointerdown", (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, where(event));
+    if (pointers.size === 1) travelled = 0;
+    pinch = 0;
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    const [x, y] = where(event);
+    if (!pointers.has(event.pointerId)) {
+      const over = nearest(x, y, 14);
+      if (over !== hovered) {
+        hovered = over;
+        canvas.classList.toggle("over", over !== null);
+        wake();
+      }
+      return;
+    }
+    const [oldX, oldY] = pointers.get(event.pointerId);
+    pointers.set(event.pointerId, [x, y]);
+    travelled += Math.hypot(x - oldX, y - oldY);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const apart = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, apart / pinch);
+      pinch = apart;
+    } else if (travelled > 6) {
+      canvas.classList.add("dragging");
+      camera.x -= (x - oldX) / camera.k;
+      camera.y -= (y - oldY) / camera.k;
+      cameraTo = null;
+      fitted = false;
+      wake();
+    }
+  });
+  const release = (event) => {
+    const wasTap = event.type === "pointerup" && pointers.size === 1 && travelled <= 6;
+    pointers.delete(event.pointerId);
+    canvas.classList.remove("dragging");
+    pinch = 0;
+    if (wasTap) tap(nearest(...where(event), 24));
+  };
+  canvas.addEventListener("pointerup", release);
+  canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("pointerleave", () => {
+    if (hovered !== null && $("card").hidden) {
+      hovered = null;
+      wake();
+    }
+  });
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      // Inside another page, plain scrolling should move that page and not get stuck here.
+      if (window.top !== window && !event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      zoomAt(...where(event), Math.exp(-event.deltaY * 0.0016));
+    },
+    { passive: false },
+  );
+  $("zoom-in").addEventListener("click", () => zoomAt(width / 2, height / 2, 1.35));
+  $("zoom-out").addEventListener("click", () => zoomAt(width / 2, height / 2, 1 / 1.35));
+  $("zoom-fit").addEventListener("click", () => fit());
+
+  function tap(i) {
+    hovered = i;
+    if (i === null) $("card").hidden = true;
+    else if (state.tab === "routes" && i !== startIndex()) showRouteTo(i);
+    else showCard(i);
+    wake();
+  }
+
+  function showCard(i) {
+    const p = people[i];
+    const known = data.team.filter((_, m) => p.knownBy[m]).map(you);
+    $("card").replaceChildren(
+      el("h3", {}, p.name),
+      el("p", {}, job(p)),
+      el("p", {}, alsoText(p)),
+      el("p", {}, known.length ? `Known by ${known.join(", ")}` : "Nobody on the team has met them yet"),
+      el(
+        "div",
+        { className: "row" },
+        el("button", { type: "button", className: "solid", onclick: () => showRouteTo(i) }, "How to meet them"),
+        el("button", { type: "button", className: "plain", onclick: closeCard }, "Close"),
+      ),
+    );
+    $("card").hidden = false;
+  }
+  function closeCard() {
+    $("card").hidden = true;
+    hovered = null;
+    wake();
+  }
+
+  function showRouteTo(i) {
+    state.to = i;
+    state.example = null;
+    state.shortest = false;
+    hovered = null;
+    if (startIndex() === i) setFrom({ member: 0 });
+    openTab("routes", state.tab === "routes" ? state.arrange : "steps");
+  }
+
+  // ---------- Search box ----------
+
+  // A text box that suggests people as you type. With team set, it also lists teammates.
+  function picker(id, label, value, team, onPick) {
+    const list = el("ul", { id: `${id}-list`, role: "listbox", hidden: true });
+    const input = el("input", {
+      id, type: "text", value, autocomplete: "off", spellcheck: false, role: "combobox",
+      "aria-expanded": "false", "aria-controls": `${id}-list`, "aria-autocomplete": "list",
+    });
+    let options = [];
+    let active = 0;
+
+    const close = () => {
+      list.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    };
+    const choose = (option) => {
+      close();
+      input.blur();
+      onPick(option.pick);
+    };
+    const paint = () => {
+      list.replaceChildren(
+        ...options.map((option, n) =>
+          el(
+            "li",
+            {
+              id: `${id}-${n}`, role: "option", "aria-selected": String(n === active),
+              onpointerdown: (event) => event.preventDefault(),
+              onclick: () => choose(option),
+            },
+            option.name,
+            el("small", {}, option.detail),
+          ),
+        ),
+      );
+      if (!options.length) list.append(el("li", {}, "No one matches"));
+      else input.setAttribute("aria-activedescendant", `${id}-${active}`);
+      list.children[active]?.scrollIntoView({ block: "nearest" });
+    };
+    const suggest = (text) => {
+      const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+      const mates = team ? data.team.map((name, m) => ({ name, detail: m ? "On your team" : "Start from yourself", pick: { member: m } })) : [];
+      const contacts = people.map((p, i) => ({
+        name: p.name, detail: [job(p), ...p.also].join(", "), more: p.profession, pick: { person: i },
+      }));
+      options = [...mates, ...contacts]
+        .filter((o) => words.every((w) => `${o.name} ${o.detail} ${o.more ?? ""}`.toLowerCase().includes(w)))
+        .sort((a, b) => (words.length ? startsWith(b.name, words[0]) - startsWith(a.name, words[0]) : 0))
+        .slice(0, 30);
+      active = 0;
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      paint();
+    };
+    const startsWith = (name, word) => Number(name.toLowerCase().split(" ").some((part) => part.startsWith(word)));
+
+    input.addEventListener("focus", () => {
+      input.select();
+      suggest("");
+    });
+    input.addEventListener("input", () => suggest(input.value));
+    input.addEventListener("blur", () => {
+      close();
+      input.value = value;
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (list.hidden) suggest("");
+        else if (options.length) {
+          active = (active + (event.key === "ArrowDown" ? 1 : options.length - 1)) % options.length;
+          paint();
+        }
+      } else if (event.key === "Enter" && !list.hidden && options[active]) {
+        event.preventDefault();
+        choose(options[active]);
+      } else if (event.key === "Escape") close();
+    });
+    return el("div", { className: "pick" }, el("label", { htmlFor: id }, label), input, list);
+  }
+
+  // ---------- Views ----------
+
+  const intro = (question, answer) => [el("h2", {}, question), el("p", { className: "lead" }, answer)];
+
+  // Something to bring up when asking for the introduction.
+  function reasonToMention(a, b) {
+    const second = people[b];
+    if (a === START) {
+      if (!second.lastContact) return "";
+      const [year, month] = second.lastContact.split("-").map(Number);
+      const when = new Date(year, month - 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+      return `Last talked in ${when}.`;
+    }
+    const project = people[a].projects.find((name) => second.projects.includes(name));
+    if (project) return `Worked together on ${project}.`;
+    const both = does(people[a]).filter((name) => does(second).includes(name));
+    return both.length ? `In common: ${both.join(", ")}.` : "";
+  }
+
+  const bond = (strength) => {
+    const words = data.closeness[strength - 1];
+    return words[0].toUpperCase() + words.slice(1);
+  };
+
+  // Ready-made searches, picked from whatever contacts are loaded.
+  const VENDORS = ["Electrician", "Contractor", "Designer", "Photographer", "Caterer", "Accountant"];
+  const examples = [];
+  function findExamples() {
+    const mine = people.map((_, i) => best(i));
+    const pickBest = (id, label, rate, tell) => {
+      const top = people.map((_, i) => ({ i, value: mine[i] ? rate(i) : 0 })).sort((a, b) => b.value - a.value)[0];
+      if (top?.value > 0) examples.push({ id, label, to: top.i, from: 0, ...tell(top.i) });
+    };
+    const oneAway = (i) => memberRoutes.map((routes, m) => ({ m, route: routes(i) })).slice(1)
+      .filter(({ route }) => route?.steps === 2).sort((a, b) => b.route.score - a.route.score)[0];
+
+    pickBest("meet", "A new client", (i) => {
+      if (people[i].knownBy.some(Boolean) || mine[i].steps < 3 || mine[i].score < data.worthAsking) return 0;
+      const { m, route } = oneAway(i) ?? {};
+      if (!(route?.score >= 0.45)) return 0;
+      // The bigger the difference a teammate makes, the better, then the more there is to talk about.
+      const topics = Talk.points(memberNets[m], route, data.profiles[m]).flatMap((talk) => talk.points);
+      return mine[i].steps + topics.length / 10;
+    }, (i) => {
+      const { m } = oneAway(i);
+      const mate = data.team[m];
+      return {
+        from: m, about: "working together",
+        story: `You want to meet ${people[i].name}, and nobody on the team has. Your best route takes ${plural(mine[i].steps - 1, "introduction")}. ${mate} only needs one, so ${mate} should ask.`,
+      };
+    });
+    const trade = VENDORS.find((name) => people.some((p, i) => p.profession === name && !p.knownBy[0] && mine[i]?.steps === 2));
+    pickBest("vendor", "A vendor", (i) => (people[i].profession === trade && !people[i].knownBy[0] && mine[i].steps === 2 ? mine[i].score : 0), (i) => ({
+      about: "a job",
+      story: `You need ${Talk.article(trade)}, and you'd rather hire one that somebody can vouch for. ${people[mine[i].people[1]].name} knows ${people[i].name}, so you can ask ${first(people[mine[i].people[1]].name)} about ${first(people[i].name)}'s work first.`,
+    }));
+    pickBest("reconnect", "An old contact", (i) => {
+      const direct = people[i].knownBy[0];
+      return direct && mine[i].steps === 2 ? mine[i].score - data.odds[direct - 1] : 0;
+    }, (i) => ({
+      about: "a project",
+      story: `You've met ${people[i].name}, but you barely know each other. You'd have a better shot going through ${people[mine[i].people[1]].name} than asking on your own.`,
+    }));
+  }
+  function showExample(example) {
+    setFrom({ member: example.from });
+    showRouteTo(example.to);
+    state.example = example;
+    state.about = example.about;
+    groupBy("steps");
+    render();
+  }
+
+  // Everyone on the team, best chance first, so it's clear who should do the asking.
+  function askersView() {
+    const ranked = data.team
+      .map((name, m) => ({ name, m, route: memberRoutes[m](state.to) }))
+      .sort((a, b) => (b.route?.score ?? 0) - (a.route?.score ?? 0));
+    return el("div", { className: "askers", role: "group", "aria-label": "Who should ask" },
+      el("h3", {}, "Who should ask?"),
+      el("div", { className: "choice" }, ranked.map(({ name, m, route }) =>
+        el("button", {
+          type: "button", className: "chip", "aria-pressed": String(state.from.member === m), disabled: !route,
+          "aria-label": route ? `${name}, ${chance(route.score).count} of 5 stars` : `${name}, no way in yet`,
+          onclick: () => { setFrom({ member: m }); state.shortest = false; if (state.arrange === "steps") arrange(); render(); },
+        }, `${name} `, el("b", {}, route ? `${chance(route.score).count}★` : "none")))));
+  }
+
+  function talkView(route) {
+    const asker = nameOf(startIndex());
+    return el("div", { className: "talk" },
+      el("h3", {}, "What to bring up"),
+      Talk.points(net, route, askerProfile()).flatMap(({ person, asking, points }) => [
+        el("h4", {}, `When ${you(asker)} ${asking ? verb(asker, "ask") : verb(asker, "meet")} ${first(person)}`),
+        el("ul", {}, (points.length ? points : ["Nothing in the notes yet. Add what they like to talk about, and it'll show up here."]).map((point) => el("li", {}, point))),
+      ]));
+  }
+
+  // One draft per step. They stay on the page, and nothing is sent.
+  function emailsView(route) {
+    const list = el("div", {});
+    const write = () => list.replaceChildren(...Talk.emails(net, route, askerProfile(), state.about).map(({ to, subject, body }, n) => {
+      const text = el("textarea", { value: body, "aria-label": `Email to ${to}` });
+      const copy = el("button", { type: "button", className: "plain", onclick: () => copyText(text, copy) }, "Copy");
+      const open = el("a", { className: "plain", target: "_blank", rel: "noopener", onclick: () => { open.href = mail(subject, text.value); }, href: mail(subject, body) }, "Open in email");
+      return el("section", {}, el("h3", {}, `${n + 1}. To ${to}`), el("p", {}, `Subject: ${subject}`), text, el("div", { className: "row" }, copy, open));
+    }));
+    // Tall enough to read each email without scrolling inside it.
+    const size = () => list.querySelectorAll("textarea").forEach((text) => {
+      text.style.height = "auto";
+      text.style.height = `${text.scrollHeight + 2}px`;
+    });
+    write();
+    if (state.drafting) requestAnimationFrame(size);
+    const box = el("details", { className: "emails", open: state.drafting, ontoggle: () => { state.drafting = box.open; size(); } },
+      el("summary", {}, route.steps > 1 ? `Draft the ${route.steps} emails` : "Draft the email"),
+      el("label", { htmlFor: "about" }, "What's it about?"),
+      el("input", { id: "about", type: "text", value: state.about, placeholder: "a job, a project, a new record", autocomplete: "off", oninput: (event) => { state.about = event.target.value; write(); size(); } }),
+      list);
+    return box;
+  }
+  const mail = (subject, body) => `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  async function copyText(field, button) {
+    try {
+      await navigator.clipboard.writeText(field.value);
+    } catch {
+      field.select(); // older browsers, and pages opened straight from a folder
+      document.execCommand("copy");
+    }
+    button.textContent = "Copied";
+    setTimeout(() => { button.textContent = "Copy"; }, 1600);
+  }
+
+  function routesView() {
+    const asker = nameOf(startIndex());
+    const view = [
+      ...(state.example
+        ? [el("h2", {}, "Who can introduce you?"), el("p", { className: "story" }, state.example.story)]
+        : intro("Who can introduce you?", "Search for someone, or tap any dot, to see the best way to meet them.")),
+      el(
+        "div",
+        { className: "pair" },
+        picker("pick-from", "Who's asking", asker, true, (pick) => {
+          setFrom(pick);
+          state.example = null;
+          if (startIndex() === state.to) state.to = null;
+          state.shortest = false;
+          if (state.arrange === "steps") arrange();
+          render();
+        }),
+        picker("pick-to", "Who to meet", state.to === null ? "" : nameOf(state.to), false, (pick) => showRouteTo(pick.person)),
+      ),
+    ];
+    if (examples.length) {
+      view.push(
+        el("div", { className: "tries", role: "group", "aria-label": "Examples to try" }, examples.map((example) =>
+          el("button", {
+            type: "button", className: "chip", "aria-pressed": String(state.example === example),
+            onclick: () => showExample(example),
+          }, example.label))),
+      );
+    }
+    const known = new Set();
+    if (state.from.member !== undefined) {
+      people.forEach((p, i) => p.knownBy[state.from.member] && known.add(i));
+      legend(["filled", "The way in"], ["light", `${asker} ${verb(asker, "know")} them`], ["faint", "Not met yet"]);
+    } else legend(["filled", "The way in"]);
+    if (state.to === null) {
+      setMark({ light: known });
+      return view;
+    }
+
+    const strong = best(state.to);
+    const short = shortest(state.to);
+    const p = people[state.to];
+    const who = el("div", {}, el("h3", {}, p.name), el("p", {}, [job(p), alsoText(p)].filter(Boolean).join(". ")));
+    if (!short) {
+      setMark({ light: known, ring: new Set([state.to]), dim: true });
+      view.push(who, el("p", {}, `Nobody ${you(asker)} ${verb(asker, "know")} leads to ${first(p.name)} yet.`));
+      return view;
+    }
+    const route = state.shortest || !strong ? short : strong;
+    setMark({ light: known, route: route.people });
+    const needed = route.steps - 1;
+    const met = state.from.member !== undefined && p.knownBy[state.from.member];
+    const direct = met && data.odds[met - 1];
+    if (data.team.length > 1) view.push(askersView());
+    view.push(
+      el("div", { className: "verdict" }, who, stars(route.score), el("strong", {}, chance(route.score).words),
+        el("p", {}, needed ? `${isYou(asker) ? "You'd" : `${asker} would`} need ${plural(needed, "introduction")}.` : `${isYou(asker) ? "You've" : `${asker} has`} already met ${first(p.name)}, so just ask.`),
+        needed && met ? el("p", {}, `If ${you(asker)} asked directly: `, stars(direct), ` ${chance(direct).words}`) : null),
+    );
+    if (strong && strong.people.join() !== short.people.join()) {
+      const option = (text, on) =>
+        el("button", { type: "button", className: "chip", "aria-pressed": String(state.shortest === on), onclick: () => { state.shortest = on; render(); } }, text);
+      view.push(el("div", { className: "choice" }, option("Best chance", false), option("Fewest people", true)));
+    }
+    view.push(
+      el(
+        "ol",
+        { className: "steps" },
+        el("li", {}, el("h3", {}, asker)),
+        route.people.slice(1).map((person, n) => {
+          const before = route.people[n];
+          const pair = `${bond(route.strengths[n])} with ${you(before === START ? asker : first(people[before].name))}`;
+          const off = people[person].doNotAsk && person !== state.to;
+          return el("li", {}, el("h3", {}, people[person].name), el("p", {}, job(people[person])),
+            el("p", {}, el("span", { className: "bond" }, `${phrase(pair)}. `), reasonToMention(before, person),
+              off ? " Would rather not make introductions." : ""));
+        }),
+      ),
+      talkView(route),
+      emailsView(route),
+      workings(route, asker),
+    );
+    return view;
+  }
+
+  // "Barely know each other with Ana" is not English, and neither is "Acquaintances with".
+  const phrase = (text) =>
+    text.replace(/^Barely know each other with (.+)$/, (_, who) => `Barely ${who === "you" ? "know" : "knows"} ${who}`)
+      .replace(/^Acquaintances with /, "Acquaintance of ");
+
+  // Why the chance is what it is, for anyone who wants to check.
+  function workings(route, asker) {
+    const label = (i) => (i === START ? asker : first(people[i].name));
+    const row = (text, value) => el("tr", {}, el("td", {}, text), el("td", {}, value));
+    const favors = route.steps - 1;
+    return el("details", {},
+      el("summary", {}, "How the stars are worked out"),
+      el("table", {}, el("tbody", {},
+        route.strengths.map((strength, n) =>
+          row(`${label(route.people[n])} and ${label(route.people[n + 1])}: ${data.closeness[strength - 1]}`, percent(data.odds[strength - 1]))),
+        favors ? row(`${plural(favors, "favor")} asked for, minus ${percent(1 - data.favorCost)}${favors > 1 ? " each" : ""}`, percent(data.favorCost ** favors)) : null,
+        row("Multiplied together", percent(route.score)))),
+      el("p", { className: "muted" }, "Everybody in the chain has to say yes, so the odds get multiplied. The percentages are starting guesses, and they adjust as you log how introductions went."));
+  }
+
+  function personRow(i) {
+    const p = people[i];
+    const route = best(i);
+    return el("button", { type: "button", onclick: () => showRouteTo(i) },
+      el("strong", {}, p.name), route ? stars(route.score) : el("em", {}, "No way in yet"),
+      el("span", {}, [job(p), alsoText(p)].filter(Boolean).join(". ")));
+  }
+
+  const craftCounts = new Map();
+  for (const p of people) {
+    does(p).forEach((name) => {
+      const entry = craftCounts.get(name) ?? { work: 0, also: 0 };
+      entry[name === p.profession ? "work" : "also"]++;
+      craftCounts.set(name, entry);
+    });
+  }
+  const crafts = [...craftCounts].sort((a, b) => b[1].work + b[1].also - a[1].work - a[1].also);
+
+  function craftsView() {
+    const picked = state.crafts;
+    const matching = people.map((_, i) => i).filter((i) => picked.length && picked.every((name) => does(people[i]).includes(name)));
+    const byScore = (a, b) => (best(b)?.score ?? 0) - (best(a)?.score ?? 0);
+    const sections = [];
+    for (const name of picked) {
+      const others = picked.filter((other) => other !== name).map((other) => `, ${other} on the side`).join("");
+      sections.push([`${name} by job${others}`, matching.filter((i) => people[i].profession === name)]);
+    }
+    if (picked.length) {
+      const title = picked.length > 1 ? "Both on the side" : `${picked[0]} on the side, different job`;
+      sections.push([title, matching.filter((i) => !picked.includes(people[i].profession))]);
+    }
+    const working = matching.filter((i) => picked.includes(people[i].profession));
+    setMark({ filled: new Set(working), ring: new Set(matching), dim: picked.length > 0 });
+    legend(["filled", "It's their job"], ["ring", "On the side"]);
+    // Keep the results near the top of the panel until someone asks for every category.
+    const listed = state.allCrafts ? crafts : crafts.filter(([name], n) => n < 8 || picked.includes(name));
+    return [
+      ...intro("Who does what?", "Hiring, or putting a crew together? Pick a skill, or two to see who has both. Whoever you'd have the easiest time meeting is on top."),
+      el("div", { className: "choice" }, listed.map(([name, n]) =>
+        el("button", {
+          type: "button", className: "chip", "aria-pressed": String(picked.includes(name)),
+          onclick: () => {
+            state.crafts = picked.includes(name) ? picked.filter((other) => other !== name) : [...picked, name].slice(-2);
+            render();
+          },
+        }, `${name} `, el("small", {}, String(n.work + n.also)))),
+        crafts.length > listed.length
+          ? el("button", { type: "button", className: "chip", onclick: () => { state.allCrafts = true; render(); } }, `Show all ${crafts.length}`)
+          : null),
+      ...sections.filter(([, list]) => list.length || !matching.length).flatMap(([title, list]) => [
+        el("h3", {}, `${title} (${list.length})`),
+        list.length ? el("div", { className: "rows" }, list.sort(byScore).map(personRow)) : el("p", { className: "muted" }, "Nobody yet."),
+      ]),
+    ];
+  }
+
+  function leadsView() {
+    const targets = data.leads.filter((lead) => lead.target !== null);
+    const chosen = data.leads[state.lead];
+    const routeOf = (lead) => (lead?.target == null ? null : memberRoutes[lead.member](lead.target));
+    setMark({ filled: new Set(targets.map((lead) => lead.target)), dim: true, route: routeOf(chosen)?.people ?? null });
+    legend(["filled", "A lead, or someone who works there"]);
+    const how = (lead, route) => {
+      const asker = data.team[lead.member];
+      const target = people[lead.target];
+      const through = route.people.slice(1, -1).map((i) => people[i].name).join(", then ");
+      const start = lead.found ? "" : `Start with ${target.name}, who works there. `;
+      const name = lead.found ? target.name : first(target.name);
+      return `${start}${asker} ${through ? `can ask ${through}.` : `already ${verb(asker, "know")} ${name}.`}`;
+    };
+    return [
+      ...intro("Which leads can you get introduced to?", `Here's a list of ${data.leads.length} leads, checked against everybody the team knows. The easiest ones to reach are on top, with who should ask.`),
+      el("div", { className: "rows" }, data.leads.flatMap((lead, n) => {
+        const route = routeOf(lead);
+        return [
+          el("button", {
+            type: "button", "aria-pressed": String(n === state.lead), disabled: !route,
+            onclick: () => { state.lead = n === state.lead ? null : n; if (state.lead !== null) setFrom({ member: lead.member }); render(); },
+          },
+            el("strong", {}, lead.name || lead.company), route ? stars(route.score) : el("em", {}, "No way in yet"),
+            el("span", {}, route ? `${lead.name ? `${lead.company}. ` : ""}${how(lead, route)}` : `${lead.name ? `${lead.company}. ` : ""}Nobody knows anyone there yet.`)),
+          n === state.lead ? el("button", { type: "button", className: "go", onclick: () => { state.about = ""; showRouteTo(lead.target); } }, "See what to say") : null,
+        ].filter(Boolean);
+      })),
+    ];
+  }
+
+  // Where the team knows plenty of people, and where it barely knows anyone.
+  function placesView(by, chips) {
+    const known = (i) => people[i].knownBy.some(Boolean);
+    const groups = new Map();
+    people.forEach((p, i) => p[by] && groups.set(p[by], [...(groups.get(p[by]) ?? []), i]));
+    const rows = [...groups].map(([name, members]) => {
+      const next = members.filter((i) => !known(i))
+        .flatMap((i) => memberRoutes.map((routes, m) => ({ m, route: routes(i) })))
+        .filter(({ route }) => route).sort((a, b) => b.route.score - a.route.score)[0];
+      return { name, members, met: members.filter(known), next };
+    }).sort((a, b) => a.met.length / a.members.length - b.met.length / b.members.length || b.members.length - a.members.length);
+    const chosen = rows.find((row) => row.name === state.group);
+    const shown = chosen ? [chosen] : rows;
+    setMark({ filled: new Set(shown.flatMap((row) => row.met)), ring: new Set(chosen ? chosen.members : []), dim: Boolean(chosen), route: chosen?.next?.route.people ?? null });
+    legend(["filled", "Someone on the team knows them"], chosen ? ["ring", "Nobody does yet"] : ["faint", "Nobody does yet"]);
+    return [
+      ...intro("Where is the team thin?", `Growing into a new ${by}? The ones where you know the fewest people are on top, along with who could get you started.`),
+      chips,
+      el("div", { className: "rows" }, rows.map((row) =>
+        el("button", {
+          type: "button", "aria-pressed": String(row === chosen),
+          onclick: () => { state.group = row === chosen ? null : row.name; if (state.group && row.next) setFrom({ member: row.next.m }); render(); },
+        },
+          el("strong", {}, row.name), el("em", {}, `Knows ${row.met.length} of ${row.members.length}`),
+          row.next ? el("span", {}, el("span", { className: "bond" }, "Next step: "),
+            `${data.team[row.next.m]} could meet ${people[row.next.route.people.at(-1)].name} through ${row.next.route.people.slice(1, -1).map((i) => people[i].name).join(", then ")}.`) : null))),
+    ];
+  }
+
+  function teamView() {
+    const choices = { person: "By person", city: "By city", industry: "By industry" };
+    const chips = el("div", { className: "choice", role: "group", "aria-label": "Compare" }, Object.entries(choices).map(([by, label]) =>
+      el("button", { type: "button", className: "chip", "aria-pressed": String(state.teamBy === by), onclick: () => compareBy(by) }, label)));
+    if (state.teamBy !== "person") return placesView(state.teamBy, chips);
+    const rows = data.team.map((name, m) => {
+      const knows = people.map((_, i) => i).filter((i) => people[i].knownBy[m]);
+      return {
+        name, m, knows,
+        reaches: people.filter((_, i) => (memberRoutes[m](i)?.score ?? 0) >= data.worthAsking).length,
+        alone: knows.filter((i) => people[i].knownBy.filter(Boolean).length === 1).length,
+      };
+    });
+    const chosen = rows[state.member];
+    const others = new Set(people.map((_, i) => i).filter((i) => people[i].knownBy.some(Boolean)));
+    setMark({ filled: new Set(chosen.knows), light: others });
+    legend(["filled", `${chosen.name} ${verb(chosen.name, "know")} them`], ["light", "A teammate does"], ["faint", "Nobody does"]);
+    const strongest = chosen.knows.slice().sort((a, b) => people[b].knownBy[chosen.m] - people[a].knownBy[chosen.m] || a - b).slice(0, 8);
+    return [
+      ...intro("Who does everyone know?", "The whole team shares one contact list. Pick a name to see who they know (and who you'd lose touch with if they left)."),
+      chips,
+      el("div", { className: "rows" }, rows.map((row) =>
+        el("button", { type: "button", "aria-pressed": String(state.member === row.m), onclick: () => { state.member = row.m; setFrom({ member: row.m }); render(); } },
+          el("strong", {}, row.name), el("em", {}, `${verb(row.name, "Know")} ${plural(row.knows.length, "person").replace("persons", "people")}`),
+          el("span", {}, `Nobody else on the team has met ${row.alone} of them. With introductions, ${you(row.name)} could reach ${row.reaches} of all ${people.length}.`)))),
+      el("h3", {}, `${isYou(chosen.name) ? "Your" : `${chosen.name}'s`} closest contacts`),
+      el("div", { className: "rows" }, strongest.map(personRow)),
+    ];
+  }
+
+  function compareBy(by) {
+    state.teamBy = by;
+    state.group = null;
+    setFrom({ member: state.member });
+    groupBy(by === "person" ? "knownBy" : by);
+    render();
+  }
+
+  function whyAtRisk(a) {
+    const why = [];
+    const holder = a.holders.length === 1 ? data.team[a.holders[0]] : null;
+    if (!a.good.length) why.push("Nobody on the team knows anyone there well yet.");
+    else if (a.good.length === 1) {
+      why.push(`${holder ? `${holder} ${verb(holder, "know")}` : "The team knows"} only one person there well: ${people[a.good[0]].name}.`);
+    } else if (holder) why.push(`Only ${you(holder)} ${verb(holder, "know")} anyone there well.`);
+    if (a.quiet) why.push(a.quietDays === null ? "Nobody has logged a conversation." : `Nobody's been in touch for ${plural(Math.round(a.quietDays / 30), "month")}.`);
+    return why.join(" ") || `You're in good shape. The team knows ${a.good.length} people there well (through more than one of you), and somebody's been in touch lately.`;
+  }
+
+  function accountsView() {
+    const levels = ["High", "Medium", "Low"];
+    const shown = data.accounts.filter((a) => a.level === state.risk);
+    const chosen = shown.find((a) => a.company === state.account);
+    const staff = (a) => people.map((_, i) => i).filter((i) => people[i].company === a.company);
+    if (chosen) {
+      const route = chosen.backup && memberRoutes[chosen.backup.member](chosen.backup.target);
+      setMark({ filled: new Set(chosen.good), ring: new Set(staff(chosen)), dim: true, route: route?.people ?? null });
+      legend(["filled", "Someone you know well, or the way in"], ["ring", "Others who work there"]);
+    } else {
+      const good = new Set(shown.flatMap((a) => a.good));
+      setMark({ filled: good, ring: new Set(shown.flatMap(staff)), dim: true });
+      legend(["filled", "Someone the team knows well"], ["ring", "Others who work there"]);
+    }
+    return [
+      ...intro("Which companies could you lose?", "If you only know one person at a company and they quit, you're starting over. Here's where that could happen, and who to meet next."),
+      el("div", { className: "choice" }, levels.map((level) =>
+        el("button", { type: "button", className: "chip", "aria-pressed": String(state.risk === level), onclick: () => { state.risk = level; state.account = null; fit(); render(); } },
+          `${level} risk `, el("small", {}, String(data.accounts.filter((a) => a.level === level).length))))),
+      el("div", { className: "rows" }, shown.map((a) => {
+        const route = a.backup && memberRoutes[a.backup.member](a.backup.target);
+        const asker = data.team[a.backup?.member ?? 0];
+        const target = route && people[route.people.at(-1)].name;
+        const through = route?.people.slice(1, -1).map((i) => people[i].name).join(", then ");
+        return el("button", {
+          type: "button", "aria-pressed": String(a === chosen),
+          onclick: () => {
+            state.account = a === chosen ? null : a.company;
+            if (a !== chosen && a.backup) setFrom({ member: a.backup.member });
+            render();
+          },
+        },
+          el("strong", {}, a.company), el("i", { className: `risk ${a.level}` }, a.level),
+          el("span", {}, whyAtRisk(a)),
+          route ? el("span", {}, el("span", { className: "bond" }, "Next step: "),
+            through ? `${asker} could meet ${target} through ${through}.` : `${asker} could get to know ${target} better.`) : null);
+      })),
+    ];
+  }
+
+  // ---------- Putting it together ----------
+
+  const views = { routes: routesView, leads: leadsView, crafts: craftsView, accounts: accountsView, team: teamView };
+  if (!data.leads.length) {
+    delete views.leads;
+    $("tab-leads").hidden = true;
+  }
+  const homes = { routes: "steps", leads: "industry", crafts: "industry", accounts: "company", team: "knownBy" };
+
+  function render() {
+    const view = $("view");
+    const scroll = view.scrollTop;
+    const focused = document.activeElement?.closest?.("#view") ? [...view.querySelectorAll("button,input,summary")].indexOf(document.activeElement) : -1;
+    view.replaceChildren(...views[state.tab]());
+    view.scrollTop = scroll;
+    // Redrawing the panel should not lose a keyboard user's place.
+    if (focused >= 0) view.querySelectorAll("button,input,summary")[focused]?.focus({ preventScroll: true });
+    canvas.setAttribute("aria-label", mark.route ? `Route: ${mark.route.map(nameOf).join(", ")}` : `Map of ${people.length} people`);
+  }
+
+  function groupBy(choice) {
+    state.arrange = choice;
+    $("arrange").value = choice;
+    arrange();
+  }
+
+  function openTab(tab, arrangeBy = tab === "team" && state.teamBy !== "person" ? state.teamBy : homes[tab]) {
+    const changed = state.tab !== tab;
+    state.tab = tab;
+    for (const name of Object.keys(views)) $(`tab-${name}`).setAttribute("aria-selected", String(name === tab));
+    $("view").setAttribute("aria-labelledby", `tab-${tab}`);
+    $("card").hidden = true;
+    if (changed && tab !== "routes" && state.from.member === undefined) setFrom({ member: 0 });
+    if (changed && tab === "leads") setFrom({ member: data.leads[state.lead]?.member ?? 0 });
+    if (changed && tab === "team") setFrom({ member: state.member });
+    if (changed || state.arrange !== arrangeBy) groupBy(arrangeBy);
+    if (changed) $("view").scrollTop = 0;
+    render();
+  }
+
+  for (const name of Object.keys(views)) $(`tab-${name}`).addEventListener("click", () => openTab(name));
+  document.querySelector(".tabs").addEventListener("keydown", (event) => {
+    const names = Object.keys(views);
+    const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!move) return;
+    const next = names[(names.indexOf(state.tab) + move + names.length) % names.length];
+    openTab(next);
+    $(`tab-${next}`).focus();
+  });
+  $("arrange").addEventListener("change", (event) => groupBy(event.target.value));
+
+  function resize() {
+    const box = canvas.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+    width = box.width;
+    height = box.height;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    if (fitted) arrange(false);
+    else wake();
+  }
+
+  // A link can open the page on one use, such as network.html#leads.
+  function openLink() {
+    const id = location.hash.slice(1);
+    const example = examples.find((e) => e.id === id);
+    if (example) return showExample(example);
+    if (id === "leads" && views.leads) openTab("leads");
+    else if (id === "skills") openTab("crafts");
+    else if (id === "companies") openTab("accounts");
+    else if (id === "team" || id === "cities") {
+      openTab("team");
+      compareBy(id === "team" ? "person" : "city");
+    } else return false;
+    return true;
+  }
+
+  setFrom({ member: 0 });
+  findExamples();
+  state.crafts = crafts.some(([name]) => name === "Guitarist") ? ["Guitarist"] : crafts.slice(0, 1).map(([name]) => name);
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+  openTab("routes");
+  if (openLink() === false && examples.length) showExample(examples[0]);
+  addEventListener("hashchange", openLink);
+}
+
+</script>
+</body>
+</html>

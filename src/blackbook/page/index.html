@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Black Book network</title>
+<meta name="description" content="A map of 300 fictional people and how they know each other. Pick anyone to see who could introduce you and what to say, sort a list of leads, search by skill, or check which companies you'd lose touch with if one person left.">
+<style>
+{{style}}
+</style>
+</head>
+<body>
+<section class="map" aria-label="Network map">
+  <canvas id="canvas" role="img" aria-label="Map of the network"></canvas>
+  <header>
+    <h1>Black Book</h1>
+    <p>{{note}}</p>
+    <p id="caption"></p>
+  </header>
+  <label class="arrange">Group by
+    <select id="arrange">
+      <option value="steps">Distance</option>
+      <option value="industry">Industry</option>
+      <option value="profession">Profession</option>
+      <option value="city">City</option>
+      <option value="company">Company</option>
+      <option value="knownBy">Who knows them</option>
+    </select>
+  </label>
+  <div class="zoom">
+    <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+    <button type="button" id="zoom-out" aria-label="Zoom out">&minus;</button>
+    <button type="button" id="zoom-fit">Fit</button>
+  </div>
+  <div id="legend" class="legend"></div>
+  <div id="card" class="card" hidden></div>
+</section>
+<section class="panel">
+  <div class="tabs" role="tablist" aria-label="Views">
+    <button type="button" role="tab" id="tab-routes" aria-controls="view">Intros</button>
+    <button type="button" role="tab" id="tab-leads" aria-controls="view">Leads</button>
+    <button type="button" role="tab" id="tab-crafts" aria-controls="view">Skills</button>
+    <button type="button" role="tab" id="tab-accounts" aria-controls="view">Companies</button>
+    <button type="button" role="tab" id="tab-team" aria-controls="view">Team</button>
+  </div>
+  <div id="view" role="tabpanel" tabindex="-1"></div>
+</section>
+<script type="application/json" id="data">{{data}}</script>
+<script>
+{{routes}}
+</script>
+<script>
+{{talk}}
+</script>
+<script>
+{{app}}
+</script>
+</body>
+</html>
