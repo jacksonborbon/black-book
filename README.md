@@ -8,7 +8,7 @@ Contacts are plain text files on your own computer. There's no account, and it w
 
 ![The map finding an introduction, sorting a list of leads, searching by skill, and flagging companies the team could lose touch with](docs/demo.gif)
 
-**[Try the map in your browser](https://jacksonborbon.github.io/black-book/)**
+**[Try the map in your browser](https://jacksonborbon.com/demo/black-book/)**
 
 ## When you'd use it
 
