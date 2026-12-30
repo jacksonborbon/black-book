@@ -4,6 +4,7 @@ role: Label Manager
 profession: Label Manager
 industry: Music
 city: Bellingham
+email: henry.baker@example.com
 skills:
 - songwriting
 topics:

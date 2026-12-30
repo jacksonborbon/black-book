@@ -6,6 +6,7 @@ also:
 - Vocalist
 industry: Retail
 city: Seattle
+email: caleb.patel@example.com
 skills:
 - inventory
 - vendor relations

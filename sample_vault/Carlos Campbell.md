@@ -4,6 +4,7 @@ role: General Contractor
 profession: Contractor
 industry: Construction
 city: Spokane
+email: carlos.campbell@example.com
 skills:
 - acoustic treatment
 - permitting

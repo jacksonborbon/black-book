@@ -4,6 +4,7 @@ role: Data Analyst
 profession: Analyst
 industry: Software
 city: Tacoma
+email: hannah.graham@example.com
 skills:
 - CRM
 closeness: 0

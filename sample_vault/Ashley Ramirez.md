@@ -6,6 +6,7 @@ also:
 - Video Editor
 industry: Music
 city: Spokane
+email: ashley.ramirez@example.com
 skills:
 - arranging
 - licensing

@@ -7,6 +7,7 @@ also:
 - Teacher
 industry: Games
 city: Bellingham
+email: leah.ward@example.com
 skills:
 - project management
 - sound design

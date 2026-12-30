@@ -4,6 +4,7 @@ role: Beverage Director
 profession: Buyer
 industry: Hospitality
 city: Everett
+email: jane.porter@example.com
 skills:
 - booking
 topics:

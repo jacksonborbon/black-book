@@ -6,6 +6,7 @@ also:
 - Vocalist
 industry: Games
 city: Portland
+email: carla.sullivan@example.com
 skills:
 - sound design
 - testing

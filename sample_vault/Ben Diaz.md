@@ -4,6 +4,7 @@ role: Software Engineer
 profession: Software Engineer
 industry: Software
 city: Austin
+email: ben.diaz@example.com
 skills:
 - analytics
 met_on: 2023-05-31

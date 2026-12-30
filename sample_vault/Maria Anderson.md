@@ -6,6 +6,7 @@ also:
 - Audio Engineer
 industry: Music
 city: Seattle
+email: maria.anderson@example.com
 skills:
 - songwriting
 met_on: 2024-07-30

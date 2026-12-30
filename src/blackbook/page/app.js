@@ -58,7 +58,9 @@
     group: null,
     example: null,
     about: "",
-    drafting: false,
+    message: 0, // which message on the route is open
+    how: null, // "email" or "text", once somebody picks one
+    info: false,
   };
   let net, best, shortest;
 
@@ -68,9 +70,8 @@
     best = Routes.best(net);
     shortest = Routes.shortest(net);
   }
-  const startIndex = () => state.from.person ?? START;
   const nameOf = (i) => (i === START ? data.team[state.from.member] : people[i].name);
-  const askerProfile = () => (state.from.member === undefined ? people[state.from.person] : data.profiles[state.from.member]);
+  const askerProfile = () => data.profiles[state.from.member];
   const memberNets = data.team.map((_, member) => Routes.network(data, { member }));
   const memberRoutes = memberNets.map((network) => Routes.best(network));
 
@@ -107,7 +108,7 @@
     rings = [];
     $("caption").textContent =
       state.arrange === "steps"
-        ? `Every dot is a person. The farther out they are, the more introductions it'd take ${you(nameOf(startIndex()))} to meet them.`
+        ? `Every dot is a person. The farther out they are, the more introductions it'd take ${you(nameOf(START))} to meet them.`
         : "Every dot is a person, and a line means two people know each other.";
     if (state.arrange === "steps") placeRings();
     else placeGroups(groupers[state.arrange]);
@@ -127,21 +128,18 @@
 
   // One ring per step. People sit near whoever leads to them, which keeps lines short.
   function placeRings() {
-    const start = startIndex();
     const byStep = new Map();
     const parent = new Map();
     const outside = [];
     people.forEach((_, i) => {
-      if (i === start) return;
       const route = shortest(i);
       if (!route) return outside.push(i);
       parent.set(i, route.people[route.people.length - 2]);
       if (!byStep.has(route.steps)) byStep.set(route.steps, []);
       byStep.get(route.steps).push(i);
     });
-    const angle = new Map([[start, 0]]);
-    put(start, 0, 0);
-    if (start !== START) put(START, 0, 0);
+    const angle = new Map([[START, 0]]);
+    put(START, 0, 0);
     let radius = 58;
     const place = (list, label) => {
       const rows = Math.max(1, Math.ceil((list.length * GAP) / (2 * Math.PI * (radius + GAP))));
@@ -199,7 +197,7 @@
     put(START, 0, 0);
     for (const disc of discs) {
       // People the asker knows best sit in the middle of each cluster.
-      const closeness = (i) => (state.from.member === undefined ? 0 : people[i].knownBy[state.from.member]);
+      const closeness = (i) => people[i].knownBy[state.from.member];
       disc.members.sort((a, b) => closeness(b) - closeness(a) || a - b);
       disc.members.forEach((i, position) => {
         const r = GAP * 0.58 * Math.sqrt(position + 0.4);
@@ -221,7 +219,7 @@
   // ---------- Camera ----------
 
   function fit(animate = true, only = null) {
-    const shown = only ?? spot.map((_, i) => i).filter((i) => i !== START || state.from.person === undefined);
+    const shown = only ?? spot.map((_, i) => i);
     const xs = shown.map((i) => spot[i].toX);
     const ys = shown.map((i) => spot[i].toY);
     const small = width < 600;
@@ -330,13 +328,11 @@
       pen.moveTo(...at[a]);
       pen.lineTo(...at[b]);
     }
-    if (state.from.member !== undefined) {
-      people.forEach((p, i) => {
-        if (!p.knownBy[state.from.member]) return;
-        pen.moveTo(...at[START]);
-        pen.lineTo(...at[i]);
-      });
-    }
+    people.forEach((p, i) => {
+      if (!p.knownBy[state.from.member]) return;
+      pen.moveTo(...at[START]);
+      pen.lineTo(...at[i]);
+    });
     pen.stroke();
 
     // The route draws itself from the person asking to the person they want.
@@ -393,14 +389,12 @@
         pen.stroke();
       }
     }
-    if (state.from.person === undefined) {
-      dot(START, 9 * Math.max(size, 0.8));
-      pen.fillStyle = "#ffffff";
-      pen.fill();
-      pen.strokeStyle = "#a476ff";
-      pen.lineWidth = 3;
-      pen.stroke();
-    }
+    dot(START, 9 * Math.max(size, 0.8));
+    pen.fillStyle = "#ffffff";
+    pen.fill();
+    pen.strokeStyle = "#a476ff";
+    pen.lineWidth = 3;
+    pen.stroke();
     if (hovered !== null && spot[hovered]) {
       dot(hovered, 9 * Math.max(size, 0.8));
       pen.strokeStyle = "#ffffff";
@@ -448,7 +442,7 @@
     pen.font = `600 14px ${family}`;
     for (const i of onRoute) taken.push({ x0: at[i][0] - 8, x1: at[i][0] + 8, y0: at[i][1] - 8, y1: at[i][1] + 8 });
     for (const i of mark.route ?? []) name(i, true);
-    if (state.from.person === undefined && !onRoute.has(START)) name(START, true);
+    if (!onRoute.has(START)) name(START, true);
     if (hovered !== null && !onRoute.has(hovered) && hovered !== START) name(hovered, true);
 
     pen.globalAlpha = moved;
@@ -567,7 +561,7 @@
   function tap(i) {
     hovered = i;
     if (i === null) $("card").hidden = true;
-    else if (state.tab === "routes" && i !== startIndex()) showRouteTo(i);
+    else if (state.tab === "routes" && i !== START) showRouteTo(i);
     else showCard(i);
     wake();
   }
@@ -595,23 +589,26 @@
     wake();
   }
 
-  function showRouteTo(i) {
+  // Starts from whoever has the best chance, unless somebody was already picked to ask.
+  function showRouteTo(i, member = null) {
     state.to = i;
+    const top = ranked()[0];
+    setFrom({ member: member ?? (top.route ? top.m : state.from.member) });
     state.example = null;
-    state.shortest = false;
+    Object.assign(state, { shortest: false, message: 0, how: null });
     hovered = null;
-    if (startIndex() === i) setFrom({ member: 0 });
     openTab("routes", state.tab === "routes" ? state.arrange : "steps");
   }
 
   // ---------- Search box ----------
 
-  // A text box that suggests people as you type. With team set, it also lists teammates.
-  function picker(id, label, value, team, onPick) {
+  // A text box that suggests people as you type.
+  function picker(id, label, value, onPick) {
     const list = el("ul", { id: `${id}-list`, role: "listbox", hidden: true });
     const input = el("input", {
       id, type: "text", value, autocomplete: "off", spellcheck: false, role: "combobox",
-      "aria-expanded": "false", "aria-controls": `${id}-list`, "aria-autocomplete": "list",
+      "aria-expanded": "false", "aria-controls": `${id}-list`, "aria-autocomplete": "list", "aria-label": label,
+      placeholder: "Search, or tap a dot on the map",
     });
     let options = [];
     let active = 0;
@@ -647,11 +644,10 @@
     };
     const suggest = (text) => {
       const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-      const mates = team ? data.team.map((name, m) => ({ name, detail: m ? "On your team" : "Start from yourself", pick: { member: m } })) : [];
       const contacts = people.map((p, i) => ({
-        name: p.name, detail: [job(p), ...p.also].join(", "), more: p.profession, pick: { person: i },
+        name: p.name, detail: [job(p), ...p.also].join(", "), more: p.profession, pick: i,
       }));
-      options = [...mates, ...contacts]
+      options = contacts
         .filter((o) => words.every((w) => `${o.name} ${o.detail} ${o.more ?? ""}`.toLowerCase().includes(w)))
         .sort((a, b) => (words.length ? startsWith(b.name, words[0]) - startsWith(a.name, words[0]) : 0))
         .slice(0, 30);
@@ -684,7 +680,7 @@
         choose(options[active]);
       } else if (event.key === "Escape") close();
     });
-    return el("div", { className: "pick" }, el("label", { htmlFor: id }, label), input, list);
+    return el("div", { className: "pick" }, input, list);
   }
 
   // ---------- Views ----------
@@ -731,84 +727,144 @@
       const topics = Talk.points(memberNets[m], route, data.profiles[m]).flatMap((talk) => talk.points);
       return mine[i].steps + topics.length / 10;
     }, (i) => {
-      const { m } = oneAway(i);
-      const mate = data.team[m];
       return {
-        from: m, about: "working together",
-        story: `You want to meet ${people[i].name}, and nobody on the team has. Your best route takes ${plural(mine[i].steps - 1, "introduction")}. ${mate} only needs one, so ${mate} should ask.`,
+        from: oneAway(i).m, about: "working together",
+        why: "Nobody on the team has met them.",
       };
     });
     const trade = VENDORS.find((name) => people.some((p, i) => p.profession === name && !p.knownBy[0] && mine[i]?.steps === 2));
     pickBest("vendor", "A vendor", (i) => (people[i].profession === trade && !people[i].knownBy[0] && mine[i].steps === 2 ? mine[i].score : 0), (i) => ({
       about: "a job",
-      story: `You need ${Talk.article(trade)}, and you'd rather hire one that somebody can vouch for. ${people[mine[i].people[1]].name} knows ${people[i].name}, so you can ask ${first(people[mine[i].people[1]].name)} about ${first(people[i].name)}'s work first.`,
+      why: `Say you need ${Talk.article(trade)}. You can ask ${first(people[mine[i].people[1]].name)} about their work before you hire them.`,
     }));
     pickBest("reconnect", "An old contact", (i) => {
       const direct = people[i].knownBy[0];
       return direct && mine[i].steps === 2 ? mine[i].score - data.odds[direct - 1] : 0;
     }, (i) => ({
       about: "a project",
-      story: `You've met ${people[i].name}, but you barely know each other. You'd have a better shot going through ${people[mine[i].people[1]].name} than asking on your own.`,
+      why: "You've met, but you barely know each other.",
     }));
   }
   function showExample(example) {
-    setFrom({ member: example.from });
-    showRouteTo(example.to);
+    showRouteTo(example.to, example.from);
     state.example = example;
     state.about = example.about;
     groupBy("steps");
     render();
   }
 
-  // Everyone on the team, best chance first, so it's clear who should do the asking.
-  function askersView() {
-    const ranked = data.team
-      .map((name, m) => ({ name, m, route: memberRoutes[m](state.to) }))
-      .sort((a, b) => (b.route?.score ?? 0) - (a.route?.score ?? 0));
-    return el("div", { className: "askers", role: "group", "aria-label": "Who should ask" },
-      el("h3", {}, "Who should ask?"),
-      el("div", { className: "choice" }, ranked.map(({ name, m, route }) =>
+  // ---------- Intros: pick somebody, see who should ask, send the message ----------
+
+  const step = (number, title, ...rest) =>
+    el("section", { className: "step" }, el("h2", {}, el("i", { "aria-hidden": "true" }, String(number)), title), ...rest);
+
+  // Everyone on the team, best chance first.
+  const ranked = () => data.team
+    .map((name, m) => ({ name, m, route: memberRoutes[m](state.to) }))
+    .sort((a, b) => (b.route?.score ?? 0) - (a.route?.score ?? 0));
+  function askWith(member) {
+    setFrom({ member });
+    Object.assign(state, { shortest: false, message: 0, how: null });
+    if (state.arrange === "steps") arrange();
+    render();
+  }
+
+  function askerStep(route, others) {
+    const asker = nameOf(START);
+    const p = people[state.to];
+    const needed = route.steps - 1;
+    const met = p.knownBy[state.from.member];
+    const mine = memberRoutes[0](state.to);
+    const more = !isYou(asker) && mine && mine.steps - 1 > needed ? `, and you'd need ${mine.steps - 1}` : "";
+    const why = [
+      state.example?.why,
+      needed ? `${isYou(asker) ? "You need" : `${asker} needs`} ${plural(needed, "introduction")}${more}.`
+        : `${isYou(asker) ? "You've" : `${asker} has`} already met ${first(p.name)}, so just ask.`,
+      needed && met ? `Without an introduction: ${chance(data.odds[met - 1]).words.toLowerCase()}.` : "",
+    ].filter(Boolean).join(" ");
+    // A tie goes to whoever is picked, since the stars look the same either way.
+    const good = chance(route.score).count >= chance(others[0].route.score).count;
+    const title = good ? `${asker} should ask` : `If ${you(asker)} ${verb(asker, "ask")}`;
+    const about = el("button", {
+      type: "button", className: "info", "aria-expanded": String(state.info), "aria-label": "How the stars work", title: "How the stars work",
+      onclick: () => { state.info = !state.info; render(); },
+    }, "i");
+    return step(2, title,
+      el("p", { className: "odds" }, stars(route.score), el("strong", {}, chance(route.score).words), about),
+      state.info ? workings(route, asker) : null,
+      el("p", { className: "path" }, route.people.flatMap((i, n) => [n ? el("span", { "aria-label": "then" }, " → ") : null, el("b", {}, nameOf(i))])),
+      el("p", { className: "muted" }, why),
+      data.team.length > 1 ? el("div", { className: "choice compare", role: "group", "aria-label": "Compare who asks" }, others.map(({ name, m, route: theirs }) =>
         el("button", {
-          type: "button", className: "chip", "aria-pressed": String(state.from.member === m), disabled: !route,
-          "aria-label": route ? `${name}, ${chance(route.score).count} of 5 stars` : `${name}, no way in yet`,
-          onclick: () => { setFrom({ member: m }); state.shortest = false; if (state.arrange === "steps") arrange(); render(); },
-        }, `${name} `, el("b", {}, route ? `${chance(route.score).count}★` : "none")))));
+          type: "button", className: "chip", "aria-pressed": String(state.from.member === m), disabled: !theirs,
+          "aria-label": theirs ? `${name}, ${chance(theirs.score).count} of 5 stars` : `${name}, no way in yet`,
+          onclick: () => askWith(m),
+        }, `${name} `, el("b", {}, theirs ? `${chance(theirs.score).count}★` : "none")))) : null);
   }
 
-  function talkView(route) {
-    const asker = nameOf(startIndex());
-    return el("div", { className: "talk" },
-      el("h3", {}, "What to bring up"),
-      Talk.points(net, route, askerProfile()).flatMap(({ person, asking, points }) => [
-        el("h4", {}, `When ${you(asker)} ${asking ? verb(asker, "ask") : verb(asker, "meet")} ${first(person)}`),
-        el("ul", {}, (points.length ? points : ["Nothing in the notes yet. Add what they like to talk about, and it'll show up here."]).map((point) => el("li", {}, point))),
-      ]));
-  }
+  // One message at a time, in the order they'd go out. They stay on the page, and nothing is sent.
+  function messageStep(route) {
+    const asker = nameOf(START);
+    const messages = Talk.emails(net, route, askerProfile(), state.about);
+    const now = Math.min(state.message, messages.length - 1);
+    const last = now === messages.length - 1;
+    const person = people[route.people[now + 1]];
+    const area = el("div", { className: "message" });
 
-  // One draft per step. They stay on the page, and nothing is sent.
-  function emailsView(route) {
-    const list = el("div", {});
-    const write = () => list.replaceChildren(...Talk.emails(net, route, askerProfile(), state.about).map(({ to, subject, body }, n) => {
-      const text = el("textarea", { value: body, "aria-label": `Email to ${to}` });
-      const copy = el("button", { type: "button", className: "plain", onclick: () => copyText(text, copy) }, "Copy");
-      const open = el("a", { className: "plain", target: "_blank", rel: "noopener", onclick: () => { open.href = mail(subject, text.value); }, href: mail(subject, body) }, "Open in email");
-      return el("section", {}, el("h3", {}, `${n + 1}. To ${to}`), el("p", {}, `Subject: ${subject}`), text, el("div", { className: "row" }, copy, open));
-    }));
-    // Tall enough to read each email without scrolling inside it.
-    const size = () => list.querySelectorAll("textarea").forEach((text) => {
-      text.style.height = "auto";
-      text.style.height = `${text.scrollHeight + 2}px`;
-    });
+    const write = () => {
+      const { address, subject, body, text, note } = Talk.emails(net, route, askerProfile(), state.about)[now];
+      const how = state.how ?? (now === 0 && !address ? "text" : "email");
+      const words = el("textarea", { value: how === "email" ? body : text, "aria-label": `Message to ${person.name}`, oninput: () => size(words) });
+      const copy = el("button", { type: "button", className: "plain", onclick: () => copyText(words, copy) }, "Copy");
+      const link = (label, address) => {
+        const open = el("a", { className: "solid", href: address(), onclick: () => { open.href = address(); } }, label);
+        return open;
+      };
+      const phone = matchMedia("(pointer: coarse)").matches;
+      const open = how === "email" ? link("Open in email", () => mail(now ? "" : address, subject, words.value))
+        : phone ? link("Open in Messages", () => `sms:?&body=${encodeURIComponent(words.value)}`) : null;
+      if (!open) copy.className = "solid";
+      const kind = (name, value) => el("button", { type: "button", "aria-pressed": String(how === value), onclick: () => { state.how = value; write(); } }, name);
+      area.replaceChildren(...[
+        el("div", { className: "top" },
+          el("p", {}, "To: ", el("b", {}, person.name), how === "email" && address && !now ? ` (${address})` : ""),
+          el("div", { className: "kind", role: "group", "aria-label": "Kind of message" }, kind("Email", "email"), kind("Text", "text"))),
+        note ? el("p", { className: "note" }, note) : null,
+        how === "email" ? el("p", { className: "subject" }, `Subject: ${subject}`) : null,
+        words,
+        el("div", { className: "row" }, open, copy),
+      ].filter(Boolean));
+      size(words);
+      requestAnimationFrame(() => size(words));
+    };
+    // Tall enough to read without scrolling inside it.
+    const size = (words) => {
+      words.style.height = "auto";
+      words.style.height = `${words.scrollHeight + 2}px`;
+    };
     write();
-    if (state.drafting) requestAnimationFrame(size);
-    const box = el("details", { className: "emails", open: state.drafting, ontoggle: () => { state.drafting = box.open; size(); } },
-      el("summary", {}, route.steps > 1 ? `Draft the ${route.steps} emails` : "Draft the email"),
-      el("label", { htmlFor: "about" }, "What's it about?"),
-      el("input", { id: "about", type: "text", value: state.about, placeholder: "a job, a project, a new record", autocomplete: "off", oninput: (event) => { state.about = event.target.value; write(); size(); } }),
-      list);
-    return box;
+
+    const before = route.people[now];
+    const bondText = phrase(`${bond(route.strengths[now])} with ${you(before === START ? asker : first(people[before].name))}`);
+    const talk = Talk.points(net, route, askerProfile()).find((one) => one.person === person.name);
+    const reason = now ? "" : reasonToMention(before, route.people[now + 1]);
+    const said = talk?.points.some((point) => point.startsWith(reason.replace(/\.$/, "")));
+    const about = [job(person) ? `${job(person)}.` : "", person.also.length ? `${alsoText(person)}.` : "", `${bondText}.`, said ? "" : reason,
+      person.doNotAsk && !last ? "Would rather not make introductions." : ""].filter(Boolean).join(" ");
+    return step(3, messages.length > 1 ? "Send these in order" : "Send a message",
+      messages.length > 1 ? el("div", { className: "choice", role: "group", "aria-label": "Messages" }, messages.map(({ to }, n) =>
+        el("button", { type: "button", className: "chip", "aria-pressed": String(n === now), onclick: () => { Object.assign(state, { message: n, how: null }); render(); } },
+          `${n + 1}. ${n === messages.length - 1 ? "Write to" : "Ask"} ${first(to)}`))) : null,
+      el("label", { className: "about" }, "What's it about?",
+        el("input", { type: "text", value: state.about, placeholder: "a job, a project, a new record", autocomplete: "off", oninput: (event) => { state.about = event.target.value; write(); } })),
+      area,
+      el("div", { className: "talk" },
+        el("h3", {}, `About ${first(person.name)}`),
+        el("p", { className: "muted" }, about),
+        talk?.points.length ? [el("h3", {}, "You could also bring up"), el("ul", {}, talk.points.map((point) => el("li", {}, point)))] : null));
   }
-  const mail = (subject, body) => `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  const mail = (address, subject, body) => `mailto:${encodeURIComponent(address).replace("%40", "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   async function copyText(field, button) {
     try {
       await navigator.clipboard.writeText(field.value);
@@ -821,87 +877,42 @@
   }
 
   function routesView() {
-    const asker = nameOf(startIndex());
+    const asker = nameOf(START);
+    const p = people[state.to];
     const view = [
-      ...(state.example
-        ? [el("h2", {}, "Who can introduce you?"), el("p", { className: "story" }, state.example.story)]
-        : intro("Who can introduce you?", "Search for someone, or tap any dot, to see the best way to meet them.")),
-      el(
-        "div",
-        { className: "pair" },
-        picker("pick-from", "Who's asking", asker, true, (pick) => {
-          setFrom(pick);
-          state.example = null;
-          if (startIndex() === state.to) state.to = null;
-          state.shortest = false;
-          if (state.arrange === "steps") arrange();
-          render();
-        }),
-        picker("pick-to", "Who to meet", state.to === null ? "" : nameOf(state.to), false, (pick) => showRouteTo(pick.person)),
-      ),
-    ];
-    if (examples.length) {
-      view.push(
-        el("div", { className: "tries", role: "group", "aria-label": "Examples to try" }, examples.map((example) =>
+      step(1, "Who do you want to meet?",
+        picker("pick-to", "Who do you want to meet?", p?.name ?? "", (person) => showRouteTo(person)),
+        examples.length ? el("div", { className: "choice", role: "group", "aria-label": "Examples to try" }, examples.map((example) =>
           el("button", {
             type: "button", className: "chip", "aria-pressed": String(state.example === example),
             onclick: () => showExample(example),
-          }, example.label))),
-      );
-    }
-    const known = new Set();
-    if (state.from.member !== undefined) {
-      people.forEach((p, i) => p.knownBy[state.from.member] && known.add(i));
-      legend(["filled", "The way in"], ["light", `${asker} ${verb(asker, "know")} them`], ["faint", "Not met yet"]);
-    } else legend(["filled", "The way in"]);
-    if (state.to === null) {
+          }, example.label))) : null),
+    ];
+    const known = new Set(people.map((_, i) => i).filter((i) => people[i].knownBy[state.from.member]));
+    legend(["filled", "The way in"], ["light", `${asker} ${verb(asker, "know")} them`], ["faint", "Not met yet"]);
+    if (!p) {
       setMark({ light: known });
       return view;
     }
 
+    const others = ranked();
     const strong = best(state.to);
     const short = shortest(state.to);
-    const p = people[state.to];
-    const who = el("div", {}, el("h3", {}, p.name), el("p", {}, [job(p), alsoText(p)].filter(Boolean).join(". ")));
     if (!short) {
       setMark({ light: known, ring: new Set([state.to]), dim: true });
-      view.push(who, el("p", {}, `Nobody ${you(asker)} ${verb(asker, "know")} leads to ${first(p.name)} yet.`));
+      view.push(step(2, "No way in yet", el("p", { className: "muted" }, `Nobody ${you(asker)} ${verb(asker, "know")} leads to ${first(p.name)}.`),
+        others[0].route ? el("button", { type: "button", className: "plain", onclick: () => askWith(others[0].m) }, `Try ${others[0].name}`) : null));
       return view;
     }
     const route = state.shortest || !strong ? short : strong;
     setMark({ light: known, route: route.people });
-    const needed = route.steps - 1;
-    const met = state.from.member !== undefined && p.knownBy[state.from.member];
-    const direct = met && data.odds[met - 1];
-    if (data.team.length > 1) view.push(askersView());
-    view.push(
-      el("div", { className: "verdict" }, who, stars(route.score), el("strong", {}, chance(route.score).words),
-        el("p", {}, needed ? `${isYou(asker) ? "You'd" : `${asker} would`} need ${plural(needed, "introduction")}.` : `${isYou(asker) ? "You've" : `${asker} has`} already met ${first(p.name)}, so just ask.`),
-        needed && met ? el("p", {}, `If ${you(asker)} asked directly: `, stars(direct), ` ${chance(direct).words}`) : null),
-    );
+    view.push(askerStep(route, others));
     if (strong && strong.people.join() !== short.people.join()) {
       const option = (text, on) =>
-        el("button", { type: "button", className: "chip", "aria-pressed": String(state.shortest === on), onclick: () => { state.shortest = on; render(); } }, text);
-      view.push(el("div", { className: "choice" }, option("Best chance", false), option("Fewest people", true)));
+        el("button", { type: "button", className: "chip", "aria-pressed": String(state.shortest === on), onclick: () => { Object.assign(state, { shortest: on, message: 0, how: null }); render(); } }, text);
+      view.at(-1).append(el("div", { className: "choice" }, option("Best chance", false), option("Fewest people", true)));
     }
-    view.push(
-      el(
-        "ol",
-        { className: "steps" },
-        el("li", {}, el("h3", {}, asker)),
-        route.people.slice(1).map((person, n) => {
-          const before = route.people[n];
-          const pair = `${bond(route.strengths[n])} with ${you(before === START ? asker : first(people[before].name))}`;
-          const off = people[person].doNotAsk && person !== state.to;
-          return el("li", {}, el("h3", {}, people[person].name), el("p", {}, job(people[person])),
-            el("p", {}, el("span", { className: "bond" }, `${phrase(pair)}. `), reasonToMention(before, person),
-              off ? " Would rather not make introductions." : ""));
-        }),
-      ),
-      talkView(route),
-      emailsView(route),
-      workings(route, asker),
-    );
+    view.push(messageStep(route));
     return view;
   }
 
@@ -915,14 +926,13 @@
     const label = (i) => (i === START ? asker : first(people[i].name));
     const row = (text, value) => el("tr", {}, el("td", {}, text), el("td", {}, value));
     const favors = route.steps - 1;
-    return el("details", {},
-      el("summary", {}, "How the stars are worked out"),
+    return el("div", { className: "workings" },
       el("table", {}, el("tbody", {},
         route.strengths.map((strength, n) =>
           row(`${label(route.people[n])} and ${label(route.people[n + 1])}: ${data.closeness[strength - 1]}`, percent(data.odds[strength - 1]))),
         favors ? row(`${plural(favors, "favor")} asked for, minus ${percent(1 - data.favorCost)}${favors > 1 ? " each" : ""}`, percent(data.favorCost ** favors)) : null,
         row("Multiplied together", percent(route.score)))),
-      el("p", { className: "muted" }, "Everybody in the chain has to say yes, so the odds get multiplied. The percentages are starting guesses, and they adjust as you log how introductions went."));
+      el("p", { className: "muted" }, "Everybody has to say yes, so the odds get multiplied. They start as guesses, and adjust as you log how introductions went."));
   }
 
   function personRow(i) {
@@ -1006,7 +1016,7 @@
           },
             el("strong", {}, lead.name || lead.company), route ? stars(route.score) : el("em", {}, "No way in yet"),
             el("span", {}, route ? `${lead.name ? `${lead.company}. ` : ""}${how(lead, route)}` : `${lead.name ? `${lead.company}. ` : ""}Nobody knows anyone there yet.`)),
-          n === state.lead ? el("button", { type: "button", className: "go", onclick: () => { state.about = ""; showRouteTo(lead.target); } }, "See what to say") : null,
+          n === state.lead ? el("button", { type: "button", className: "go", onclick: () => { state.about = ""; showRouteTo(lead.target, lead.member); } }, "See what to say") : null,
         ].filter(Boolean);
       })),
     ];
@@ -1079,15 +1089,16 @@
     render();
   }
 
+  // Why a company is on the list, in as few words as it takes.
   function whyAtRisk(a) {
-    const why = [];
     const holder = a.holders.length === 1 ? data.team[a.holders[0]] : null;
-    if (!a.good.length) why.push("Nobody on the team knows anyone there well yet.");
-    else if (a.good.length === 1) {
-      why.push(`${holder ? `${holder} ${verb(holder, "know")}` : "The team knows"} only one person there well: ${people[a.good[0]].name}.`);
-    } else if (holder) why.push(`Only ${you(holder)} ${verb(holder, "know")} anyone there well.`);
-    if (a.quiet) why.push(a.quietDays === null ? "Nobody has logged a conversation." : `Nobody's been in touch for ${plural(Math.round(a.quietDays / 30), "month")}.`);
-    return why.join(" ") || `You're in good shape. The team knows ${a.good.length} people there well (through more than one of you), and somebody's been in touch lately.`;
+    const why = [];
+    if (!a.good.length) why.push("Nobody knows anyone there well");
+    else if (a.good.length === 1) why.push(`${holder ?? "The team"} only ${holder ? verb(holder, "know") : "knows"} ${people[a.good[0]].name}`);
+    else if (holder) why.push(`Only ${you(holder)} ${verb(holder, "know")} people there`);
+    if (a.quiet) why.push(a.quietDays === null ? "no conversations logged" : `quiet for ${plural(Math.round(a.quietDays / 30), "month")}`);
+    const text = why.join(", ") || "More than one of you knows people there";
+    return text[0].toUpperCase() + text.slice(1);
   }
 
   function accountsView() {
@@ -1104,29 +1115,40 @@
       setMark({ filled: good, ring: new Set(shown.flatMap(staff)), dim: true });
       legend(["filled", "Someone the team knows well"], ["ring", "Others who work there"]);
     }
+
+    // The same dots as the map: filled for people somebody knows well, and rings for the rest.
+    const dots = (a) => {
+      const all = staff(a).length;
+      return el("span", { className: "dots", role: "img", "aria-label": `The team knows ${a.good.length} of ${all} people there well` },
+        staff(a).sort((x, y) => a.good.includes(y) - a.good.includes(x)).map((i) => el("i", { className: a.good.includes(i) ? "on" : "" })));
+    };
+    const nextStep = (a) => {
+      const route = a.backup && memberRoutes[a.backup.member](a.backup.target);
+      if (!route) return null;
+      const asker = data.team[a.backup.member];
+      const target = people[route.people.at(-1)].name;
+      const through = route.people.slice(1, -1).map((i) => people[i].name).join(", then ");
+      return el("div", { className: "next" },
+        el("p", {}, el("b", {}, "Meet next: "), through ? `${target}. ${asker} can ask ${through}.` : `${target}. ${asker} already ${verb(asker, "know")} them a little.`),
+        el("button", { type: "button", className: "solid", onclick: () => { state.about = ""; showRouteTo(a.backup.target, a.backup.member); } }, "See what to say"));
+    };
+    const heading = { High: "One person leaving could cost you these", Medium: "Keep an eye on these", Low: "These are in good shape" };
     return [
-      ...intro("Which companies could you lose?", "If you only know one person at a company and they quit, you're starting over. Here's where that could happen, and who to meet next."),
+      ...intro("Which companies could you lose?", "If your only contact there leaves, you start over. Tap one to see who to meet next."),
       el("div", { className: "choice" }, levels.map((level) =>
         el("button", { type: "button", className: "chip", "aria-pressed": String(state.risk === level), onclick: () => { state.risk = level; state.account = null; fit(); render(); } },
           `${level} risk `, el("small", {}, String(data.accounts.filter((a) => a.level === level).length))))),
-      el("div", { className: "rows" }, shown.map((a) => {
-        const route = a.backup && memberRoutes[a.backup.member](a.backup.target);
-        const asker = data.team[a.backup?.member ?? 0];
-        const target = route && people[route.people.at(-1)].name;
-        const through = route?.people.slice(1, -1).map((i) => people[i].name).join(", then ");
-        return el("button", {
-          type: "button", "aria-pressed": String(a === chosen),
+      el("h3", {}, heading[state.risk]),
+      el("ul", { className: "firms" }, shown.map((a) => el("li", { className: a === chosen ? "open" : "" },
+        el("button", {
+          type: "button", "aria-expanded": String(a === chosen),
           onclick: () => {
             state.account = a === chosen ? null : a.company;
             if (a !== chosen && a.backup) setFrom({ member: a.backup.member });
             render();
           },
-        },
-          el("strong", {}, a.company), el("i", { className: `risk ${a.level}` }, a.level),
-          el("span", {}, whyAtRisk(a)),
-          route ? el("span", {}, el("span", { className: "bond" }, "Next step: "),
-            through ? `${asker} could meet ${target} through ${through}.` : `${asker} could get to know ${target} better.`) : null);
-      })),
+        }, el("strong", {}, a.company), dots(a), el("span", {}, whyAtRisk(a))),
+        a === chosen ? nextStep(a) : null))),
     ];
   }
 
@@ -1162,7 +1184,6 @@
     for (const name of Object.keys(views)) $(`tab-${name}`).setAttribute("aria-selected", String(name === tab));
     $("view").setAttribute("aria-labelledby", `tab-${tab}`);
     $("card").hidden = true;
-    if (changed && tab !== "routes" && state.from.member === undefined) setFrom({ member: 0 });
     if (changed && tab === "leads") setFrom({ member: data.leads[state.lead]?.member ?? 0 });
     if (changed && tab === "team") setFrom({ member: state.member });
     if (changed || state.arrange !== arrangeBy) groupBy(arrangeBy);

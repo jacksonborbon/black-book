@@ -4,6 +4,7 @@ role: Production Manager
 profession: Project Manager
 industry: Live Events
 city: Tacoma
+email: rosa.foster@example.com
 skills:
 - logistics
 closeness: 0

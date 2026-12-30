@@ -6,6 +6,7 @@ also:
 - Producer
 industry: Music
 city: Seattle
+email: leo.russell@example.com
 skills:
 - licensing
 - mastering

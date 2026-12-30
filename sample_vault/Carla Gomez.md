@@ -6,6 +6,7 @@ also:
 - Pianist
 industry: Retail
 city: Los Angeles
+email: carla.gomez@example.com
 skills:
 - merchandising
 - paid social

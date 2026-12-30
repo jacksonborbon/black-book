@@ -4,6 +4,7 @@ role: Data Analyst
 profession: Analyst
 industry: Software
 city: Bellingham
+email: mark.hayes@example.com
 skills:
 - analytics
 - automation

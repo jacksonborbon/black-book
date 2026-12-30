@@ -4,6 +4,7 @@ role: Project Manager
 profession: Project Manager
 industry: Construction
 city: Bellingham
+email: diana.nelson@example.com
 skills:
 - electrical
 - estimating

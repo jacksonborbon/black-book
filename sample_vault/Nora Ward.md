@@ -7,6 +7,7 @@ also:
 - Pianist
 industry: Live Events
 city: Vancouver
+email: nora.ward@example.com
 skills:
 - budgeting
 - lighting

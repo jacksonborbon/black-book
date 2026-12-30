@@ -6,6 +6,7 @@ also:
 - Pianist
 industry: Hospitality
 city: Everett
+email: julia.fisher@example.com
 skills:
 - catering
 closeness: 0

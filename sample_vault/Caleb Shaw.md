@@ -6,6 +6,7 @@ also:
 - Guitarist
 industry: Music
 city: Everett
+email: caleb.shaw@example.com
 skills:
 - artist management
 - licensing

@@ -6,6 +6,7 @@ also:
 - Video Editor
 industry: Construction
 city: Seattle
+email: kevin.hayes@example.com
 skills:
 - estimating
 topics:

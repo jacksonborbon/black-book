@@ -153,7 +153,14 @@ const Talk = (() => {
     return [`I'd like to ${wish}. Do you have 20 minutes for a call in the next week or two?`];
   }
 
-  // One email per step, in the order they would go out.
+  function introduceQuickly(following, target, goal, met) {
+    const who = `${target.name}${jobOf(target)}${goal ? ` about ${goal}` : ""}`;
+    const favor = `Would you be up for ${met ? "putting us back in touch" : "introducing us"}?`;
+    if (following === target) return [`I'm hoping to talk with ${who}. ${favor} No pressure if not.`];
+    return [`I'm trying to get in touch with ${who}, and I think ${following.name} could help. ${favor} No pressure if not.`];
+  }
+
+  // One message per step, in the order they would go out.
   function emails(net, route, asker, goal = "") {
     const { data } = net;
     const wanted = goal.trim().replace(/\.+$/, "");
@@ -162,14 +169,24 @@ const Talk = (() => {
     const met = (n) => net.near[net.start].some((edge) => edge.to === route.people[n]);
     return chain.map((person, n) => {
       const introducer = n ? short(chain[n - 1].name, person.name) : "";
-      const opening = n
-        ? `Thanks for letting ${introducer} ${met(n + 1) ? "put us back in touch" : "introduce us"}. ${inCommon(asker, person, bothKnow(net, route.people[n + 1], route.people[n]))}`.trim()
+      const hello = n
+        ? `Thanks for letting ${introducer} ${met(n + 1) ? "put us back in touch" : "introduce us"}.`
         : catchUp(data, asker, person, route.strengths[0]);
+      const opening = n ? `${hello} ${inCommon(asker, person, bothKnow(net, route.people[n + 1], route.people[n]))}`.trim() : hello;
       const last = person === target;
       const subject = !last ? `Introduction to ${chain[n + 1].name}?` : n ? `${introducer}'s introduction` : "Do you have a few minutes?";
       const request = last ? meet(person, wanted) : introduce(person, chain[n + 1], target, wanted, met(n + 2));
       const from = asker.name === data.team[0] ? "[Your name]" : asker.name;
-      return { to: person.name, subject, body: [`Hi ${short(person.name)},`, opening, ...request, `Thanks,\n${from}`].join("\n\n") };
+      const quick = last ? request : introduceQuickly(chain[n + 1], target, wanted, met(n + 2));
+      let note = "";
+      if (n) note = `Once ${introducer} introduces you, reply to that message. You won't need ${short(person.name)}'s email.`;
+      else if (!person.email) note = `There's no email saved for ${short(person.name)}, so text or message them instead.`;
+      return {
+        to: person.name, address: person.email, subject,
+        body: [`Hi ${short(person.name)},`, opening, ...request, `Thanks,\n${from}`].join("\n\n"),
+        text: [`Hi ${short(person.name)}, it's ${from}.`, hello, ...quick].join(" "),
+        note,
+      };
     });
   }
 

@@ -6,6 +6,7 @@ also:
 - Producer
 industry: Music
 city: Bellingham
+email: tina.gomez@example.com
 skills:
 - artist management
 - licensing

@@ -4,6 +4,7 @@ role: Copywriter
 profession: Writer
 industry: Advertising
 city: Portland
+email: ashley.roberts@example.com
 skills:
 - branding
 - client relations

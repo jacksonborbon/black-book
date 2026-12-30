@@ -4,6 +4,7 @@ role: Revenue Operations Manager
 profession: Operations Manager
 industry: Software
 city: Everett
+email: rachel.hughes@example.com
 skills:
 - analytics
 - automation

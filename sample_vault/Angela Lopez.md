@@ -7,6 +7,7 @@ also:
 - Songwriter
 industry: Film and TV
 city: Everett
+email: angela.lopez@example.com
 skills:
 - licensing
 topics:

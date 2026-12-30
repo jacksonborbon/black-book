@@ -6,6 +6,7 @@ also:
 - Photographer
 industry: Film and TV
 city: Seattle
+email: will.roberts@example.com
 skills:
 - color grading
 - sound design

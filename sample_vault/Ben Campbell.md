@@ -4,6 +4,7 @@ role: Media Buyer
 profession: Marketer
 industry: Advertising
 city: Bellingham
+email: ben.campbell@example.com
 skills:
 - branding
 - client relations

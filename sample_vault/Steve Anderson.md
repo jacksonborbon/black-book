@@ -6,6 +6,7 @@ also:
 - Drummer
 industry: Music
 city: Bellingham
+email: steve.anderson@example.com
 skills:
 - artist management
 - mastering

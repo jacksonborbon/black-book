@@ -6,6 +6,7 @@ also:
 - Guitarist
 industry: Games
 city: Portland
+email: brian.diaz@example.com
 skills:
 - community
 - project management

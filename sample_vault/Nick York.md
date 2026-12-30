@@ -6,6 +6,7 @@ also:
 - Audio Engineer
 industry: Games
 city: Seattle
+email: nick.york@example.com
 skills:
 - community
 - project management

@@ -4,6 +4,7 @@ role: Music Teacher
 profession: Teacher
 industry: Education
 city: Portland
+email: henry.rogers@example.com
 skills:
 - arranging
 - fundraising

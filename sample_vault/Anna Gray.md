@@ -7,6 +7,7 @@ also:
 - Video Editor
 industry: Film and TV
 city: Everett
+email: anna.gray@example.com
 skills:
 - editing
 - sound design

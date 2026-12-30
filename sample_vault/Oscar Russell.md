@@ -4,6 +4,7 @@ role: Touring Guitarist
 profession: Guitarist
 industry: Live Events
 city: Portland
+email: oscar.russell@example.com
 skills:
 - logistics
 topics:

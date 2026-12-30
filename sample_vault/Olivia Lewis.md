@@ -4,6 +4,7 @@ role: Owner
 profession: Business Owner
 industry: Retail
 city: Los Angeles
+email: olivia.lewis@example.com
 skills:
 - inventory
 - merchandising

@@ -121,6 +121,29 @@ def test_a_teammate_signs_their_own_name(people):
     assert email.body.endswith("Thanks,\nBrenda")
 
 
+def test_somebody_without_an_email_gets_a_text(chain):
+    first, *_ = draft_emails(*look(chain, "Cy"), about="a new record")
+    assert first.address == ""
+    assert first.note == "There's no email saved for Ana, so text or message them instead."
+    assert first.text == (
+        "Hi Ana, it's [Your name]. I hope you're doing well. I'm trying to get in touch with Cy "
+        "(Buyer at Acme) about a new record, and I think Ben could help. Would you be up for "
+        "introducing us? No pressure if not."
+    )
+
+
+def test_a_saved_email_is_used(people):
+    contacts = people(Ana=(4, {}, {"email": "ana@example.com"}))
+    (draft,) = draft_emails(*look(contacts, "Ana"))
+    assert (draft.address, draft.note) == ("ana@example.com", "")
+
+
+def test_you_do_not_need_an_email_for_the_person_you_are_meeting(chain):
+    last = draft_emails(*look(chain, "Cy"))[-1]
+    assert last.note == "Once Ben introduces you, reply to that message. You won't need Cy's email."
+    assert last.text.startswith("Hi Cy, it's [Your name]. Thanks for letting Ben introduce us. I'd")
+
+
 def test_profiles_load_from_the_vault(write_note, tmp_path):
     write_note("Ana", "closeness: 3\nlast_contact: 2026-01-01", team=["Brenda (3)"])
     (tmp_path / "team.yaml").write_text(

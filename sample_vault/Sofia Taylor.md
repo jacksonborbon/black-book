@@ -4,6 +4,7 @@ role: Editor
 profession: Video Editor
 industry: Film and TV
 city: Los Angeles
+email: sofia.taylor@example.com
 skills:
 - color grading
 - sound design

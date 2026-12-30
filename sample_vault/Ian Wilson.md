@@ -6,6 +6,7 @@ also:
 - Photographer
 industry: Games
 city: Seattle
+email: ian.wilson@example.com
 skills:
 - project management
 - sound design

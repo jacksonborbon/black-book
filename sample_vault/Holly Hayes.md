@@ -4,6 +4,7 @@ role: Strategist
 profession: Marketer
 industry: Advertising
 city: Portland
+email: holly.hayes@example.com
 skills:
 - analytics
 - paid social

@@ -4,6 +4,7 @@ role: Store Manager
 profession: Operations Manager
 industry: Retail
 city: Spokane
+email: caleb.torres@example.com
 skills:
 - inventory
 - paid social

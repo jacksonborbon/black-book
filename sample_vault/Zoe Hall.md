@@ -4,6 +4,7 @@ role: Product Manager
 profession: Project Manager
 industry: Software
 city: Vancouver
+email: zoe.hall@example.com
 skills:
 - analytics
 - automation

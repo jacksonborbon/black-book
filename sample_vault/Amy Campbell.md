@@ -6,6 +6,7 @@ also:
 - Drummer
 industry: Construction
 city: Vancouver
+email: amy.campbell@example.com
 skills:
 - electrical
 - estimating

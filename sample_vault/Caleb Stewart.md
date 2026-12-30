@@ -4,6 +4,7 @@ role: Talent Buyer
 profession: Booking Agent
 industry: Live Events
 city: Portland
+email: caleb.stewart@example.com
 skills:
 - ticketing
 met_on: 2025-02-24

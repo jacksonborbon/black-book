@@ -4,6 +4,7 @@ role: Account Director
 profession: Account Manager
 industry: Advertising
 city: Tacoma
+email: emily.hall@example.com
 skills:
 - analytics
 - branding

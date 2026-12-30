@@ -4,6 +4,7 @@ role: Label Manager
 profession: Label Manager
 industry: Music
 city: Everett
+email: isaac.king@example.com
 skills:
 - songwriting
 topics:

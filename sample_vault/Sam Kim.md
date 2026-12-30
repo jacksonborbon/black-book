@@ -4,6 +4,7 @@ role: Store Manager
 profession: Operations Manager
 industry: Retail
 city: Portland
+email: sam.kim@example.com
 skills:
 - merchandising
 topics:

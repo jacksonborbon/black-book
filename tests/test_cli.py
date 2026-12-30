@@ -235,6 +235,8 @@ def test_talk_and_email_follow_the_best_route(run):
 def test_a_saved_address_goes_on_the_email(run, write_note):
     write_note("Dee Oakes", "closeness: 4\nemail: dee@example.com\nlast_contact: 2026-11-01")
     assert "To: Dee Oakes <dee@example.com>" in run("email", "dee")[1]
+    assert "--- Email 1 of 1 ---" in run("email", "dee")[1]
+    assert "--- Text 1 of 1 ---" in run("email", "dee", "--text")[1]
 
 
 def test_missing_vault(capsys):
@@ -259,3 +261,10 @@ def test_web_can_link_back_to_a_site(run, tmp_path):
     run("web", str(output), "--back-to", 'https://example.com/?a=1&b="2"')
     page = output.read_text("utf-8")
     assert 'href="https://example.com/?a=1&amp;b=&quot;2&quot;"' in page
+
+
+def test_nobody_is_left_without_a_way_to_send_it(run, write_note):
+    write_note("Dee Oakes", "closeness: 4\nlast_contact: 2026-11-01")
+    out = run("email", "dee")[1]
+    assert "--- Text 1 of 1 ---" in out
+    assert "There's no email saved for Dee" in out

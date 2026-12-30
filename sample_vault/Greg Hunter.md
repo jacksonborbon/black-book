@@ -6,6 +6,7 @@ also:
 - Drummer
 industry: Live Events
 city: Seattle
+email: greg.hunter@example.com
 skills:
 - ticketing
 topics:

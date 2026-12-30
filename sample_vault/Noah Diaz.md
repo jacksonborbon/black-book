@@ -4,6 +4,7 @@ role: Store Manager
 profession: Operations Manager
 industry: Retail
 city: Portland
+email: noah.diaz@example.com
 skills:
 - inventory
 topics:

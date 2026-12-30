@@ -4,6 +4,7 @@ role: General Contractor
 profession: Contractor
 industry: Construction
 city: Tacoma
+email: rosa.russell@example.com
 skills:
 - estimating
 topics:

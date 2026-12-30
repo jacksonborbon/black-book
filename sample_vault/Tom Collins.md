@@ -4,6 +4,7 @@ role: Talent Buyer
 profession: Booking Agent
 industry: Live Events
 city: Portland
+email: tom.collins@example.com
 skills:
 - budgeting
 - ticketing

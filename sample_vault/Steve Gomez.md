@@ -4,6 +4,7 @@ role: Software Engineer
 profession: Software Engineer
 industry: Software
 city: Vancouver
+email: steve.gomez@example.com
 skills:
 - analytics
 - onboarding

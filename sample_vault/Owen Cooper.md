@@ -4,6 +4,7 @@ role: Software Engineer
 profession: Software Engineer
 industry: Software
 city: Seattle
+email: owen.cooper@example.com
 skills:
 - analytics
 - automation

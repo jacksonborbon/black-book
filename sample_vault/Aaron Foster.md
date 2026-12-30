@@ -6,6 +6,7 @@ also:
 - Guitarist
 industry: Software
 city: Everett
+email: aaron.foster@example.com
 skills:
 - Python
 - onboarding

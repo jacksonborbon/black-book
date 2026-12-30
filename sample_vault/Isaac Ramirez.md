@@ -4,6 +4,7 @@ role: Mixing Engineer
 profession: Audio Engineer
 industry: Music
 city: Boise
+email: isaac.ramirez@example.com
 skills:
 - artist management
 - mastering

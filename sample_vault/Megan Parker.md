@@ -4,6 +4,7 @@ role: Merchandiser
 profession: Marketer
 industry: Retail
 city: Portland
+email: megan.parker@example.com
 skills:
 - paid social
 topics:

@@ -6,6 +6,7 @@ also:
 - Writer
 industry: Advertising
 city: Austin
+email: holly.torres@example.com
 skills:
 - analytics
 - client relations

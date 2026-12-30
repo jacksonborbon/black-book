@@ -6,6 +6,7 @@ also:
 - Photographer
 industry: Games
 city: Seattle
+email: anna.scott@example.com
 skills:
 - scripting
 projects:

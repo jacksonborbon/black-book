@@ -4,6 +4,7 @@ role: Media Buyer
 profession: Marketer
 industry: Advertising
 city: Seattle
+email: eric.morris@example.com
 skills:
 - analytics
 topics:

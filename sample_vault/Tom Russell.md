@@ -6,6 +6,7 @@ also:
 - Audio Engineer
 industry: Software
 city: Tacoma
+email: tom.russell@example.com
 skills:
 - analytics
 - onboarding

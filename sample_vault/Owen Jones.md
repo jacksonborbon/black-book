@@ -6,6 +6,7 @@ also:
 - Teacher
 industry: Live Events
 city: Bellingham
+email: owen.jones@example.com
 skills:
 - booking
 - budgeting

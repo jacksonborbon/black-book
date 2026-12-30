@@ -6,6 +6,7 @@ also:
 - Vocalist
 industry: Hospitality
 city: Los Angeles
+email: holly.green@example.com
 skills:
 - booking
 - catering

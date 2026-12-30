@@ -4,6 +4,7 @@ role: Session Drummer
 profession: Drummer
 industry: Music
 city: Seattle
+email: matt.nelson@example.com
 skills:
 - arranging
 topics:

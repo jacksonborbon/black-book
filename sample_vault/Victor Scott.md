@@ -4,6 +4,7 @@ role: Store Manager
 profession: Operations Manager
 industry: Retail
 city: Bellingham
+email: victor.scott@example.com
 skills:
 - paid social
 projects:

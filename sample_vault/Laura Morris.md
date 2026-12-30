@@ -6,6 +6,7 @@ also:
 - Audio Engineer
 industry: Live Events
 city: Seattle
+email: laura.morris@example.com
 skills:
 - ticketing
 topics:

@@ -4,6 +4,7 @@ role: Creative Director
 profession: Designer
 industry: Advertising
 city: Los Angeles
+email: emma.diaz@example.com
 skills:
 - client relations
 - paid social

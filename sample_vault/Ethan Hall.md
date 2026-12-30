@@ -4,6 +4,7 @@ role: Music Teacher
 profession: Teacher
 industry: Education
 city: Everett
+email: ethan.hall@example.com
 skills:
 - arranging
 projects:

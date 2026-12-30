@@ -4,6 +4,7 @@ role: Staff Composer
 profession: Songwriter
 industry: Games
 city: Tacoma
+email: alice.morgan@example.com
 skills:
 - scripting
 closeness: 0

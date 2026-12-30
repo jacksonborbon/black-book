@@ -4,6 +4,7 @@ role: Post Sound Mixer
 profession: Audio Engineer
 industry: Film and TV
 city: Los Angeles
+email: sean.reyes@example.com
 skills:
 - budgeting
 - editing

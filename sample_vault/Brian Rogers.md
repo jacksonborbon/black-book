@@ -4,6 +4,7 @@ role: Line Producer
 profession: Project Manager
 industry: Film and TV
 city: Los Angeles
+email: brian.rogers@example.com
 skills:
 - budgeting
 topics:

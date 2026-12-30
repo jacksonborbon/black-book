@@ -7,6 +7,7 @@ also:
 - Vocalist
 industry: Hospitality
 city: Bellingham
+email: jane.sullivan@example.com
 skills:
 - booking
 - catering

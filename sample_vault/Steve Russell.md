@@ -7,6 +7,7 @@ also:
 - Producer
 industry: Music
 city: Austin
+email: steve.russell@example.com
 skills:
 - artist management
 - mixing

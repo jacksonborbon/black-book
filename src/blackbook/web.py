@@ -66,6 +66,7 @@ def payload(
                 "metAt": contact.met_at,
                 "knownBy": [contact.rating_from(member) for member in team],
                 "lastContact": str(contact.last_contact or ""),
+                "email": contact.email,
                 "doNotAsk": contact.do_not_ask,
             }
             for name in names

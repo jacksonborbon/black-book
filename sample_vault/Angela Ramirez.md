@@ -6,6 +6,7 @@ also:
 - Producer
 industry: Music
 city: Bellingham
+email: angela.ramirez@example.com
 skills:
 - artist management
 - mixing

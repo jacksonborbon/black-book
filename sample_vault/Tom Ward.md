@@ -6,6 +6,7 @@ also:
 - Video Editor
 industry: Education
 city: Portland
+email: tom.ward@example.com
 skills:
 - arranging
 - grant writing

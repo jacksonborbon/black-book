@@ -4,6 +4,7 @@ role: Creative Director
 profession: Designer
 industry: Advertising
 city: Seattle
+email: ryan.williams@example.com
 skills:
 - client relations
 - copywriting

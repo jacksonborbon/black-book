@@ -6,6 +6,7 @@ also:
 - Producer
 industry: Music
 city: Vancouver
+email: miles.hunter@example.com
 skills:
 - mastering
 - songwriting

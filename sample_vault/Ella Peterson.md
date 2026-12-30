@@ -6,6 +6,7 @@ also:
 - Photographer
 industry: Software
 city: Portland
+email: ella.peterson@example.com
 skills:
 - project management
 closeness: 0

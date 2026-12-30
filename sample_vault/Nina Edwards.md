@@ -4,6 +4,7 @@ role: Data Analyst
 profession: Analyst
 industry: Software
 city: Vancouver
+email: nina.edwards@example.com
 skills:
 - CRM
 - onboarding

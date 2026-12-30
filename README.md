@@ -12,7 +12,7 @@ Contacts are plain text files on your own computer. There's no account, and it w
 
 ## When you'd use it
 
-- **Meeting a new client.** Nobody on the team has met them, but someone knows a person who has. It says who should ask, what to bring up, and drafts the emails.
+- **Meeting a new client.** Nobody on the team has met them, but someone knows a person who has. It says who should ask, what to bring up, and drafts the messages.
 - **Working through a list of leads.** Give it a spreadsheet. The ones you can get introduced to go on top.
 - **Finding a vendor.** It looks for one that somebody you know can vouch for.
 - **Hiring, or putting a crew together.** Search by skill, including what people do outside of work.
@@ -122,7 +122,7 @@ $ blackbook email "David Ward" --asked-by Brenda --about "music for a new game" 
 Brenda > Isaac Gray > David Ward
 
 --- Email 1 of 2 ---
-To: Isaac Gray
+To: Isaac Gray <isaac.gray@example.com>
 Subject: Introduction to David Ward?
 
 Hi Isaac,
@@ -138,6 +138,7 @@ Brenda
 
 --- Email 2 of 2 ---
 To: David Ward
+(Once Isaac introduces you, reply to that message. You won't need David's email.)
 Subject: Isaac's introduction
 
 Hi David,
@@ -150,7 +151,9 @@ Thanks,
 Brenda
 ```
 
-There's one email per person on the way, so a longer route gets more of them. They're drafts, and nothing gets sent.
+There's one message per person on the way, so a longer route gets more of them. They're drafts, and nothing gets sent.
+
+You won't always have somebody's email. If the first person doesn't have one in their note, you get something short to text them instead. Everyone after that is a reply to an introduction, so you don't need theirs. Add `--text` to write all of them that way.
 
 ### Which company relationships are fragile?
 
@@ -363,7 +366,7 @@ blackbook web docs/index.html --as-of 2026-12-01 --leads sample_vault/leads.csv 
 | `src/blackbook/team.py` | Compare routes from everyone on the team |
 | `src/blackbook/leads.py` | Read a list of leads and find the best way in to each one |
 | `src/blackbook/talk.py` | Suggest what to bring up |
-| `src/blackbook/emails.py` | Draft the emails a route needs |
+| `src/blackbook/emails.py` | Draft the emails and texts a route needs |
 | `src/blackbook/risk.py` | Rate company relationships and suggest who to meet next |
 | `src/blackbook/intros.py` | Keep the introduction log and learn from it |
 | `src/blackbook/queries.py` | Name lookup, filters, categories, stale contacts |

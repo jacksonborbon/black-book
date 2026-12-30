@@ -4,6 +4,7 @@ role: Revenue Operations Manager
 profession: Operations Manager
 industry: Software
 city: Tacoma
+email: kate.ramirez@example.com
 skills:
 - CRM
 - automation

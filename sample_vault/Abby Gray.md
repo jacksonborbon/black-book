@@ -6,6 +6,7 @@ also:
 - Vocalist
 industry: Film and TV
 city: Seattle
+email: abby.gray@example.com
 skills:
 - budgeting
 - color grading

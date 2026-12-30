@@ -6,6 +6,7 @@ also:
 - Photographer
 industry: Live Events
 city: Seattle
+email: chris.thompson@example.com
 skills:
 - budgeting
 topics:

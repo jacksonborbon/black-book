@@ -4,6 +4,7 @@ role: Session Guitarist
 profession: Guitarist
 industry: Music
 city: Everett
+email: jack.price@example.com
 skills:
 - arranging
 - artist management

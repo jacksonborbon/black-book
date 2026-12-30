@@ -314,10 +314,13 @@ def cmd_email(vault: Vault, args: argparse.Namespace) -> int:
         return 0
     drafts = draft_emails(vault.contacts, vault.profiles, graph, route, args.as_of, args.about)
     for number, draft in enumerate(drafts, start=1):
-        address = vault.contacts[draft.to].email
-        print(f"\n--- Email {number} of {len(drafts)} ---")
-        print(f"To: {draft.to}{f' <{address}>' if address else ''}")
-        print(f"Subject: {draft.subject}\n\n{draft.body}")
+        as_text = args.text or (number == 1 and not draft.address)
+        print(f"\n--- {'Text' if as_text else 'Email'} {number} of {len(drafts)} ---")
+        address = "" if as_text or not draft.address else f" <{draft.address}>"
+        print(f"To: {draft.to}{address}")
+        if draft.note:
+            print(f"({draft.note})")
+        print(f"\n{draft.text}" if as_text else f"Subject: {draft.subject}\n\n{draft.body}")
     return 0
 
 
@@ -737,6 +740,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = command("email", cmd_email, "Draft the emails an introduction needs. Nothing is sent.")
     sub.add_argument("name")
     sub.add_argument("--about", default="", metavar="TEXT", help="what you want to talk about")
+    sub.add_argument("--text", action="store_true", help="write something short enough to text")
     sub.add_argument("--asked-by", default=ME, metavar="MEMBER", help="a teammate, if not you")
     as_of(sub)
 

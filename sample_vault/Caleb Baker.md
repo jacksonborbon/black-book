@@ -4,6 +4,7 @@ role: Director
 profession: Director
 industry: Film and TV
 city: Portland
+email: caleb.baker@example.com
 skills:
 - color grading
 - editing

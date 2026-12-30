@@ -7,6 +7,7 @@ also:
 - Audio Engineer
 industry: Music
 city: Spokane
+email: eric.taylor@example.com
 skills:
 - arranging
 topics:

@@ -4,6 +4,7 @@ role: General Manager
 profession: Operations Manager
 industry: Hospitality
 city: Seattle
+email: amy.hill@example.com
 skills:
 - event planning
 - vendor relations

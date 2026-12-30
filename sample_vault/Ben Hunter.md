@@ -4,6 +4,7 @@ role: Session Guitarist
 profession: Guitarist
 industry: Music
 city: Austin
+email: ben.hunter@example.com
 skills:
 - mixing
 - songwriting

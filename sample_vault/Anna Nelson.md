@@ -4,6 +4,7 @@ role: Session Guitarist
 profession: Guitarist
 industry: Music
 city: Tacoma
+email: anna.nelson@example.com
 skills:
 - artist management
 - licensing

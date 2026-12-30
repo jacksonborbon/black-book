@@ -6,6 +6,7 @@ also:
 - Video Editor
 industry: Games
 city: Everett
+email: sam.shaw@example.com
 skills:
 - community
 - scripting

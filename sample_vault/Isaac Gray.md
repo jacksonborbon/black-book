@@ -7,6 +7,7 @@ also:
 - Vocalist
 industry: Film and TV
 city: Seattle
+email: isaac.gray@example.com
 skills:
 - budgeting
 - licensing

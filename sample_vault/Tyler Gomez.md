@@ -7,6 +7,7 @@ also:
 - Producer
 industry: Live Events
 city: Tacoma
+email: tyler.gomez@example.com
 skills:
 - logistics
 closeness: 0

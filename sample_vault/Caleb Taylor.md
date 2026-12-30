@@ -4,6 +4,7 @@ role: Creative Director
 profession: Designer
 industry: Advertising
 city: Seattle
+email: caleb.taylor@example.com
 skills:
 - analytics
 - branding

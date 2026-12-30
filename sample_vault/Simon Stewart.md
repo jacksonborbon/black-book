@@ -4,6 +4,7 @@ role: Staff Composer
 profession: Songwriter
 industry: Games
 city: Seattle
+email: simon.stewart@example.com
 skills:
 - testing
 topics:

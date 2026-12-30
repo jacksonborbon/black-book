@@ -4,6 +4,7 @@ role: Line Producer
 profession: Project Manager
 industry: Film and TV
 city: Portland
+email: rachel.flores@example.com
 skills:
 - scheduling
 - sound design

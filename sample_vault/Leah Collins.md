@@ -6,6 +6,7 @@ also:
 - Songwriter
 industry: Music
 city: Everett
+email: leah.collins@example.com
 skills:
 - arranging
 - licensing

@@ -6,6 +6,7 @@ also:
 - Guitarist
 industry: Music
 city: Seattle
+email: ella.hill@example.com
 skills:
 - mastering
 - mixing

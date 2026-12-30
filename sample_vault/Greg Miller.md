@@ -4,6 +4,7 @@ role: Grants Coordinator
 profession: Writer
 industry: Education
 city: Seattle
+email: greg.miller@example.com
 skills:
 - curriculum
 - teaching

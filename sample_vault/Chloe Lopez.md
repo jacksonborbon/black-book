@@ -4,6 +4,7 @@ role: Mastering Engineer
 profession: Audio Engineer
 industry: Music
 city: Vancouver
+email: chloe.lopez@example.com
 skills:
 - songwriting
 topics:

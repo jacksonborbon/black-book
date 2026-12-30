@@ -7,6 +7,7 @@ also:
 - Audio Engineer
 industry: Construction
 city: Bellingham
+email: maria.york@example.com
 skills:
 - acoustic treatment
 - scheduling

@@ -350,6 +350,7 @@ Carl Whitman,Harbor Kettle Labs
 
 NO_ROUTE = 4  # people worth meeting whom nobody in the vault knows yet
 OFF_LIMITS = 3  # people who should not be asked for introductions
+EMAIL_SAVED = 0.7  # how many of the people the team has met have an email in their note
 
 # How often asking really works in this made-up world. The estimates in graph.py start
 # out a little wrong on purpose, so the log has something to teach.
@@ -377,9 +378,14 @@ def build_contacts(rng: random.Random) -> list[tuple[Contact, str]]:
     for name in rng.sample(known, OFF_LIMITS):
         people[name]["do_not_ask"] = True
 
+    # You rarely have an address for everyone, so some of the people the team has met go
+    # without. A separate generator keeps the rest of the vault the same.
+    has_email = random.Random(SEED + 1)
     contacts = []
     for name in sorted(people):
         details = people[name]
+        if (details["closeness"] or details["team"]) and has_email.random() < EMAIL_SAVED:
+            details["email"] = f"{name.lower().replace(' ', '.')}@example.com"
         details["projects"] = tuple(sorted(details["projects"]))
         remark = rng.choice(REMARKS) if details["closeness"] else ""
         contacts.append((Contact(name=name, connections=links[name], **details), remark))

@@ -4,6 +4,7 @@ role: Customer Success Manager
 profession: Account Manager
 industry: Software
 city: Portland
+email: abby.baker@example.com
 skills:
 - Python
 - onboarding

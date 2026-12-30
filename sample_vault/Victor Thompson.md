@@ -6,6 +6,7 @@ also:
 - Audio Engineer
 industry: Live Events
 city: Portland
+email: victor.thompson@example.com
 skills:
 - lighting
 topics:

@@ -4,6 +4,7 @@ role: Events Coordinator
 profession: Event Planner
 industry: Hospitality
 city: Seattle
+email: aaron.ramirez@example.com
 skills:
 - event planning
 topics:

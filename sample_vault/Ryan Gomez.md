@@ -4,6 +4,7 @@ role: Session Guitarist
 profession: Guitarist
 industry: Music
 city: Seattle
+email: ryan.gomez@example.com
 skills:
 - songwriting
 topics:

@@ -4,6 +4,7 @@ role: Account Director
 profession: Account Manager
 industry: Advertising
 city: Everett
+email: anna.lewis@example.com
 skills:
 - copywriting
 - paid social

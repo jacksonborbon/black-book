@@ -4,6 +4,7 @@ role: Project Manager
 profession: Project Manager
 industry: Construction
 city: Everett
+email: aaron.hill@example.com
 skills:
 - permitting
 projects:

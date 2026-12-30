@@ -4,6 +4,7 @@ role: Project Manager
 profession: Project Manager
 industry: Construction
 city: Seattle
+email: henry.york@example.com
 skills:
 - permitting
 - scheduling

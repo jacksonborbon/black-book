@@ -4,6 +4,7 @@ role: Production Manager
 profession: Project Manager
 industry: Live Events
 city: Portland
+email: hannah.baker@example.com
 skills:
 - booking
 - live sound

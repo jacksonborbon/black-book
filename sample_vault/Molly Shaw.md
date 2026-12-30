@@ -4,6 +4,7 @@ role: Program Director
 profession: Operations Manager
 industry: Education
 city: Vancouver
+email: molly.shaw@example.com
 skills:
 - arranging
 topics:

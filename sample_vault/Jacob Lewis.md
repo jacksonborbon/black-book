@@ -7,6 +7,7 @@ also:
 - Producer
 industry: Hospitality
 city: Portland
+email: jacob.lewis@example.com
 skills:
 - booking
 - event planning

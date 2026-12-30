@@ -6,6 +6,7 @@ also:
 - Pianist
 industry: Music
 city: Portland
+email: claire.harris@example.com
 skills:
 - arranging
 closeness: 0

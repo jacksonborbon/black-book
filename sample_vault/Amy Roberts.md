@@ -6,6 +6,7 @@ also:
 - Teacher
 industry: Live Events
 city: Seattle
+email: amy.roberts@example.com
 skills:
 - booking
 - ticketing

@@ -7,6 +7,7 @@ also:
 - Songwriter
 industry: Live Events
 city: Spokane
+email: tina.perez@example.com
 skills:
 - live sound
 topics:
