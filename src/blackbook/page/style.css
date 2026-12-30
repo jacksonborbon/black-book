@@ -18,7 +18,7 @@ html, body { height: 100%; }
 body {
   margin: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
+  grid-template-columns: minmax(0, 1fr) clamp(360px, 36vw, 400px);
   background: var(--ground);
   color: var(--text);
   font: 16px/1.5 "Montserrat Variable", Montserrat, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -35,6 +35,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 canvas.dragging { cursor: grabbing; }
 canvas.over { cursor: pointer; }
 .map header { position: absolute; top: 18px; left: 20px; pointer-events: none; }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -4px 0 10px; padding: 0 16px 0 12px; font-size: 15px; font-weight: 600; color: var(--text); text-decoration: none; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; pointer-events: auto; }
+.back:hover { border-color: var(--accent); }
 .map h1 { font-size: 22px; line-height: 1.2; font-weight: 700; }
 .map header p { color: var(--muted); font-size: 14px; max-width: 250px; }
 .map #caption { margin-top: 8px; }
@@ -139,16 +141,19 @@ details tr:last-child td { font-weight: 700; border-top: 2px solid var(--accent)
 .risk.Medium { color: var(--medium); }
 .risk.Low { color: var(--low); }
 
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-aspect-ratio: 1/1) {
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 43% minmax(0, 1fr); }
   .panel { border-left: 0; border-top: 1px solid var(--line); }
-  .map header { top: 10px; left: 14px; }
+  .map header { top: 8px; left: 12px; display: flex; align-items: center; gap: 10px; }
+  .back { width: 44px; margin: 0; padding: 0; justify-content: center; }
+  .back span { display: none; }
   .map h1 { font-size: 18px; }
   .map header p { font-size: 13px; }
   .map #caption { display: none; }
   .tries { margin-inline: -16px; padding-inline: 16px; }
   h2 { font-size: 20px; }
   .arrange { top: 8px; right: 10px; font-size: 0; gap: 0; }
+  .arrange select { max-width: calc(100vw - 226px); text-overflow: ellipsis; }
   .zoom { right: 10px; bottom: 10px; }
   .legend { left: 12px; right: 170px; bottom: 10px; min-height: 44px; flex-flow: row wrap; align-content: center; gap: 2px 14px; }
   .card { bottom: 60px; }
@@ -161,7 +166,7 @@ details tr:last-child td { font-weight: 700; border-top: 2px solid var(--accent)
   .emails input, .emails textarea { font-size: 16px; }
   #zoom-in, #zoom-out { display: none; }
 }
-@media (pointer: coarse) and (max-width: 860px) {
+@media (pointer: coarse) and (max-width: 860px), (pointer: coarse) and (max-aspect-ratio: 1/1) {
   .legend { right: 76px; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -120,14 +120,13 @@
     fit(animate);
   }
 
-  function stretch() {
-    const ratio = Math.min(1.7, Math.max(0.7, width / height));
-    return { sx: Math.sqrt(ratio), sy: 1 / Math.sqrt(ratio) };
-  }
+  // The map is always this much wider than it is tall. Resizing the window only scales it.
+  const SHAPE = 1.2;
+  const sx = Math.sqrt(SHAPE);
+  const sy = 1 / sx;
 
   // One ring per step. People sit near whoever leads to them, which keeps lines short.
   function placeRings() {
-    const { sx, sy } = stretch();
     const start = startIndex();
     const byStep = new Map();
     const parent = new Map();
@@ -171,7 +170,6 @@
 
   // One cluster per group, biggest in the middle, packed without overlapping.
   function placeGroups(groupOf) {
-    const { sx, sy } = stretch();
     const groups = new Map();
     people.forEach((p, i) => {
       const key = groupOf(p);
@@ -1191,8 +1189,9 @@
     height = box.height;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
-    if (fitted) arrange(false);
-    else wake();
+    if (!labels.length) arrange(false);
+    else if (fitted) fit(false);
+    draw(performance.now()); // right away, so dragging the window never shows a blank or stretched map
   }
 
   // A link can open the page on one use, such as network.html#leads.
@@ -1209,6 +1208,17 @@
     } else return false;
     return true;
   }
+
+  // The way back to the site that links here. Inside another page it isn't needed. Someone
+  // who came from that site goes back to where they were on it.
+  const back = $("back");
+  if (back && window.top !== window) back.hidden = true;
+  back?.addEventListener("click", (event) => {
+    const cameFrom = document.referrer && new URL(document.referrer).origin === location.origin;
+    if (!cameFrom || history.length < 2 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    history.back();
+  });
 
   setFrom({ member: 0 });
   findExamples();

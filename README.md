@@ -352,7 +352,8 @@ ruff check .
 python scripts/make_sample_vault.py /tmp/vault   # recreate the fictional contacts
 
 # Rebuild the online map after changing the page or the sample contacts
-blackbook web docs/index.html --as-of 2026-12-01 --leads sample_vault/leads.csv --note "300 fictional people"
+blackbook web docs/index.html --as-of 2026-12-01 --leads sample_vault/leads.csv \
+  --note "300 fictional people" --back-to https://jacksonborbon.com/
 ```
 
 | File | Job |

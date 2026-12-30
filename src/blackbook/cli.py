@@ -629,11 +629,14 @@ def cmd_check(vault: Vault, args: argparse.Namespace) -> int:
 def cmd_web(vault: Vault, args: argparse.Namespace) -> int:
     accounts = assess(vault.contacts, args.as_of, odds=args.odds)
     leads = rank_leads(vault.contacts, load_leads(args.leads), args.odds) if args.leads else ()
+    if args.back_to and not args.back_to.startswith(("https://", "http://")):
+        raise CommandError("--back-to should be a web address starting with https://")
     page = web.render(
         vault.contacts,
         accounts,
         args.odds,
         note=args.note,
+        back_to=args.back_to,
         today=args.as_of,
         profiles=vault.profiles,
         leads=leads,
@@ -819,6 +822,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("output", help="file to write, for example network.html")
     sub.add_argument("--note", default="", help="a line to show at the top of the page")
     sub.add_argument("--leads", metavar="CSV", help="a list of leads to include")
+    sub.add_argument(
+        "--back-to", default="", metavar="URL", help="show a button back to the site linking here"
+    )
     as_of(sub)
     return parser
 

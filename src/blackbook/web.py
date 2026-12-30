@@ -111,14 +111,20 @@ def render(
     accounts: Sequence[Account],
     odds: Mapping[int, float],
     note: str = "",
+    back_to: str = "",
     **extras,
 ) -> str:
     """Fill in the page. Extras are the optional arguments of payload."""
+    back = (
+        f'<a id="back" class="back" href="{html.escape(back_to)}" aria-label="Back to website">'
+        '<b aria-hidden="true">&larr;</b><span>Back to website</span></a>'
+    )
     page = files("blackbook") / "page"
     everything = payload(contacts, accounts, odds, **extras)
     data = json.dumps(everything, ensure_ascii=False, separators=(",", ":"))
     parts = {
         "{{note}}": html.escape(note),
+        "{{back}}": back if back_to else "",
         "{{style}}": (page / "style.css").read_text("utf-8"),
         "{{routes}}": (page / "routes.js").read_text("utf-8"),
         "{{talk}}": (page / "talk.js").read_text("utf-8"),

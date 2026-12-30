@@ -165,6 +165,7 @@ def test_an_empty_vault_is_not_a_crash(tmp_path, capsys, args):
         (("add", "Ana Birch"), "already has a note"),
         (("talk", "ana", "--asked-by", "Zed"), "not on the team"),
         (("leads", "nowhere.csv"), "nowhere.csv"),
+        (("web", "page.html", "--back-to", "javascript:alert(1)"), "web address"),
         (("add", "../escape"), "cannot be used as a file name"),
         (("add", "New Person", "--knows", "ana"), "should look like"),
     ],
@@ -248,5 +249,13 @@ def test_web_saves_a_page(run, tmp_path):
     assert "only share it if that is all right" in out
     page = output.read_text("utf-8")
     assert '"leads":[]' in page
+    assert 'id="back"' not in page
     assert "Ana Birch" in page and "Tests &amp; &lt;things&gt;" in page
     assert "{{" not in page
+
+
+def test_web_can_link_back_to_a_site(run, tmp_path):
+    output = tmp_path / "network.html"
+    run("web", str(output), "--back-to", 'https://example.com/?a=1&b="2"')
+    page = output.read_text("utf-8")
+    assert 'href="https://example.com/?a=1&amp;b=&quot;2&quot;"' in page

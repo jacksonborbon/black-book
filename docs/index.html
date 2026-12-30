@@ -27,7 +27,7 @@ html, body { height: 100%; }
 body {
   margin: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
+  grid-template-columns: minmax(0, 1fr) clamp(360px, 36vw, 400px);
   background: var(--ground);
   color: var(--text);
   font: 16px/1.5 "Montserrat Variable", Montserrat, system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -44,6 +44,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 canvas.dragging { cursor: grabbing; }
 canvas.over { cursor: pointer; }
 .map header { position: absolute; top: 18px; left: 20px; pointer-events: none; }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -4px 0 10px; padding: 0 16px 0 12px; font-size: 15px; font-weight: 600; color: var(--text); text-decoration: none; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; pointer-events: auto; }
+.back:hover { border-color: var(--accent); }
 .map h1 { font-size: 22px; line-height: 1.2; font-weight: 700; }
 .map header p { color: var(--muted); font-size: 14px; max-width: 250px; }
 .map #caption { margin-top: 8px; }
@@ -148,16 +150,19 @@ details tr:last-child td { font-weight: 700; border-top: 2px solid var(--accent)
 .risk.Medium { color: var(--medium); }
 .risk.Low { color: var(--low); }
 
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-aspect-ratio: 1/1) {
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 43% minmax(0, 1fr); }
   .panel { border-left: 0; border-top: 1px solid var(--line); }
-  .map header { top: 10px; left: 14px; }
+  .map header { top: 8px; left: 12px; display: flex; align-items: center; gap: 10px; }
+  .back { width: 44px; margin: 0; padding: 0; justify-content: center; }
+  .back span { display: none; }
   .map h1 { font-size: 18px; }
   .map header p { font-size: 13px; }
   .map #caption { display: none; }
   .tries { margin-inline: -16px; padding-inline: 16px; }
   h2 { font-size: 20px; }
   .arrange { top: 8px; right: 10px; font-size: 0; gap: 0; }
+  .arrange select { max-width: calc(100vw - 226px); text-overflow: ellipsis; }
   .zoom { right: 10px; bottom: 10px; }
   .legend { left: 12px; right: 170px; bottom: 10px; min-height: 44px; flex-flow: row wrap; align-content: center; gap: 2px 14px; }
   .card { bottom: 60px; }
@@ -170,7 +175,7 @@ details tr:last-child td { font-weight: 700; border-top: 2px solid var(--accent)
   .emails input, .emails textarea { font-size: 16px; }
   #zoom-in, #zoom-out { display: none; }
 }
-@media (pointer: coarse) and (max-width: 860px) {
+@media (pointer: coarse) and (max-width: 860px), (pointer: coarse) and (max-aspect-ratio: 1/1) {
   .legend { right: 76px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -183,9 +188,12 @@ details tr:last-child td { font-weight: 700; border-top: 2px solid var(--accent)
 <section class="map" aria-label="Network map">
   <canvas id="canvas" role="img" aria-label="Map of the network"></canvas>
   <header>
-    <h1>Black Book</h1>
-    <p>300 fictional people</p>
-    <p id="caption"></p>
+    <a id="back" class="back" href="https://jacksonborbon.com/" aria-label="Back to website"><b aria-hidden="true">&larr;</b><span>Back to website</span></a>
+    <div>
+      <h1>Black Book</h1>
+      <p>300 fictional people</p>
+      <p id="caption"></p>
+    </div>
   </header>
   <label class="arrange">Group by
     <select id="arrange">
@@ -600,14 +608,13 @@ if (typeof module !== "undefined") module.exports = Talk;
     fit(animate);
   }
 
-  function stretch() {
-    const ratio = Math.min(1.7, Math.max(0.7, width / height));
-    return { sx: Math.sqrt(ratio), sy: 1 / Math.sqrt(ratio) };
-  }
+  // The map is always this much wider than it is tall. Resizing the window only scales it.
+  const SHAPE = 1.2;
+  const sx = Math.sqrt(SHAPE);
+  const sy = 1 / sx;
 
   // One ring per step. People sit near whoever leads to them, which keeps lines short.
   function placeRings() {
-    const { sx, sy } = stretch();
     const start = startIndex();
     const byStep = new Map();
     const parent = new Map();
@@ -651,7 +658,6 @@ if (typeof module !== "undefined") module.exports = Talk;
 
   // One cluster per group, biggest in the middle, packed without overlapping.
   function placeGroups(groupOf) {
-    const { sx, sy } = stretch();
     const groups = new Map();
     people.forEach((p, i) => {
       const key = groupOf(p);
@@ -1671,8 +1677,9 @@ if (typeof module !== "undefined") module.exports = Talk;
     height = box.height;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
-    if (fitted) arrange(false);
-    else wake();
+    if (!labels.length) arrange(false);
+    else if (fitted) fit(false);
+    draw(performance.now()); // right away, so dragging the window never shows a blank or stretched map
   }
 
   // A link can open the page on one use, such as network.html#leads.
@@ -1689,6 +1696,17 @@ if (typeof module !== "undefined") module.exports = Talk;
     } else return false;
     return true;
   }
+
+  // The way back to the site that links here. Inside another page it isn't needed. Someone
+  // who came from that site goes back to where they were on it.
+  const back = $("back");
+  if (back && window.top !== window) back.hidden = true;
+  back?.addEventListener("click", (event) => {
+    const cameFrom = document.referrer && new URL(document.referrer).origin === location.origin;
+    if (!cameFrom || history.length < 2 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    history.back();
+  });
 
   setFrom({ member: 0 });
   findExamples();
